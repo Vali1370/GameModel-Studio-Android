@@ -85,15 +85,6 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
-    fun zoom(factor: Float) {
-        cameraDistance = (cameraDistance * factor).coerceIn(2.5f, 24f)
-    }
-
-    fun pan(dx: Float, dy: Float) {
-        cameraPanX -= dx * cameraDistance * 0.0015f
-        cameraPanY += dy * cameraDistance * 0.0015f
-    }
-
     fun setTool(tool: String) {
         queueEvent { sceneRenderer.setTool(tool) }
     }
@@ -151,6 +142,15 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             x = ((index % 3) - 1) * 1.15f,
             z = -((index / 3) * 1.15f)))
         selectedIndex = objects.lastIndex
+    }
+
+    fun zoom(factor: Float) {
+        cameraDistance = (cameraDistance * factor).coerceIn(2.5f, 24f)
+    }
+
+    fun pan(dx: Float, dy: Float) {
+        cameraPanX -= dx * cameraDistance * 0.0015f
+        cameraPanY += dy * cameraDistance * 0.0015f
     }
 
     fun drag(dx: Float, dy: Float) {
