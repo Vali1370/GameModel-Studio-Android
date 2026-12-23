@@ -185,6 +185,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         val nx = 2f * screenX / width - 1f
         val ny = 1f - 2f * screenY / height
         var best = 22f * 22f
+        var bestRayDistance = Float.POSITIVE_INFINITY
         var result = "No element"
         var objectHit = -1
 
@@ -263,8 +264,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                             }
                         }
                     }
-                    if (faceHit >= 0 && nearest < best) {
-                        best = nearest
+                    if (faceHit >= 0 && nearest < bestRayDistance) {
+                        bestRayDistance = nearest
                         result = if (selectionMode == "Face") "Face " + faceHit + " · " + item.name else item.name
                         objectHit = objectIndex
                     }
