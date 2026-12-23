@@ -15,7 +15,7 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 ## Phase 2 — Modeling
 - [x] Renderer-independent mesh data model with stable vertex/face IDs
 - [x] Mesh edge and adjacency topology extraction
-- [ ] Connect viewport primitives to persistent editable mesh data
+- [x] Connect viewport scene objects to persistent editable primitive topology
 - [ ] Vertex / edge / face selection
 - [ ] Extrude, inset, bevel, merge
 - [ ] Undo / redo command stack
