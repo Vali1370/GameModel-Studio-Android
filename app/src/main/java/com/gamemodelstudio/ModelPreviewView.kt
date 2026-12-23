@@ -44,10 +44,6 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         }
     }
 
-    fun selectObject(index: Int) {
-        if (index in objects.indices) selectedIndex = index
-    }
-
     fun addPrimitive(shape: String) {
         queueEvent { sceneRenderer.addPrimitive(shape) }
         requestRender()
@@ -129,7 +125,6 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.035f, 0.055f, 0.085f, 1f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        GLES20.glEnable(GLES20.GL_CULL_FACE)
         val vertexShader = """
             attribute vec3 aPosition;
             attribute vec3 aColor;
