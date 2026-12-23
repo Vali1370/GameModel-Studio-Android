@@ -42,3 +42,29 @@ class MeshTopologyTest {
         }
     }
 }
+
+class MeshPrimitiveFactoryTest {
+    @Test fun cubeHasEightVerticesSixPolygonFacesAndTwelveEdges() {
+        val mesh = MeshPrimitiveFactory.create("Cube")
+        assertEquals(8, mesh.vertices.size)
+        assertEquals(6, mesh.faces.size)
+        assertEquals(12, MeshTopology(mesh).edges.size)
+        assertEquals(4, mesh.faces.first().vertexIds.size)
+    }
+
+    @Test fun sphereTopologyContainsOnlyValidReferences() {
+        val mesh = MeshPrimitiveFactory.create("Sphere", segments = 12, rings = 8)
+        val topology = MeshTopology(mesh)
+        assertEquals(12 * 6, mesh.faces.size)
+        assertEquals(mesh.vertices.size, topology.vertexNeighbors.size)
+        assert(mesh.faces.all { it.vertexIds.size == 3 || it.vertexIds.size == 4 })
+    }
+
+    @Test fun cylinderHasSideQuadsAndTriangularCaps() {
+        val mesh = MeshPrimitiveFactory.create("Cylinder", segments = 16)
+        assertEquals(18, mesh.vertices.size)
+        assertEquals(16 * 3, mesh.faces.size)
+        assertEquals(16 * 2, mesh.faces.count { it.vertexIds.size == 3 })
+        assertEquals(16, mesh.faces.count { it.vertexIds.size == 4 })
+    }
+}
