@@ -98,6 +98,7 @@ private data class SceneObject(
     val name: String,
     val vertices: FloatBuffer,
     val vertexCount: Int,
+    val editableMesh: MeshData,
     var x: Float = 0f,
     var y: Float = 0f,
     var z: Float = 0f,
@@ -138,7 +139,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             else -> createCube()
         }
         val index = objects.size
-        objects.add(SceneObject(shape, mesh.first, mesh.second,
+        objects.add(SceneObject(shape, mesh.first, mesh.second, MeshPrimitiveFactory.create(shape),
             x = ((index % 3) - 1) * 1.15f,
             z = -((index / 3) * 1.15f)))
         selectedIndex = objects.lastIndex
