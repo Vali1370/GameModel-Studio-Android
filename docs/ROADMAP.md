@@ -16,7 +16,8 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 - [x] Renderer-independent mesh data model with stable vertex/face IDs
 - [x] Mesh edge and adjacency topology extraction
 - [x] Connect viewport scene objects to persistent editable primitive topology
-- [ ] Vertex / edge / face selection
+- [x] Screen-space vertex and edge picking with ray-cast face picking
+- [ ] Visual selection highlighting and multi-select
 - [ ] Extrude, inset, bevel, merge
 - [ ] Undo / redo command stack
 
