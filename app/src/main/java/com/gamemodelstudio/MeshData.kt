@@ -61,3 +61,95 @@ class MeshTopology(mesh: MeshData) {
         vertexNeighbors = neighbors.mapValues { it.value.toSet() }
     }
 }
+
+/** Creates editable polygon topology for the same primitive families shown by the viewport. */
+object MeshPrimitiveFactory {
+    fun create(shape: String, segments: Int = 24, rings: Int = 12): MeshData {
+        return when (shape.lowercase()) {
+            "sphere" -> sphere(segments.coerceAtLeast(6), rings.coerceAtLeast(4))
+            "cylinder" -> cylinder(segments.coerceAtLeast(6))
+            else -> cube()
+        }
+    }
+
+    private fun cube(): MeshData {
+        val p = listOf(
+            MeshVec3(-1f,-1f,-1f), MeshVec3(1f,-1f,-1f),
+            MeshVec3(1f,1f,-1f), MeshVec3(-1f,1f,-1f),
+            MeshVec3(-1f,-1f,1f), MeshVec3(1f,-1f,1f),
+            MeshVec3(1f,1f,1f), MeshVec3(-1f,1f,1f)
+        )
+        val faces = listOf(
+            listOf(0,3,2,1), listOf(4,5,6,7),
+            listOf(0,1,5,4), listOf(3,7,6,2),
+            listOf(0,4,7,3), listOf(1,2,6,5)
+        )
+        return MeshData(p.mapIndexed { i, v -> MeshVertex(i, v) },
+            faces.mapIndexed { i, ids -> MeshFace(i, ids) })
+    }
+
+    private fun sphere(segments: Int, rings: Int): MeshData {
+        val vertices = mutableListOf<MeshVertex>()
+        val faces = mutableListOf<MeshFace>()
+        vertices.add(MeshVertex(0, MeshVec3(0f, 1f, 0f)))
+        for (r in 1 until rings) {
+            val phi = Math.PI * r / rings
+            for (s in 0 until segments) {
+                val theta = 2.0 * Math.PI * s / segments
+                vertices.add(MeshVertex(vertices.size, MeshVec3(
+                    (kotlin.math.sin(phi) * kotlin.math.cos(theta)).toFloat(),
+                    kotlin.math.cos(phi).toFloat(),
+                    (kotlin.math.sin(phi) * kotlin.math.sin(theta)).toFloat()
+                )))
+            }
+        }
+        val bottomId = vertices.size
+        vertices.add(MeshVertex(bottomId, MeshVec3(0f, -1f, 0f)))
+        for (s in 0 until segments) {
+            val next = (s + 1) % segments
+            faces.add(MeshFace(faces.size, listOf(0, 1 + s, 1 + next)))
+        }
+        for (r in 0 until rings - 2) {
+            val rowA = 1 + r * segments
+            val rowB = rowA + segments
+            for (s in 0 until segments) {
+                val next = (s + 1) % segments
+                val a = rowA + s
+                val b = rowA + next
+                val c = rowB + next
+                val d = rowB + s
+                faces.add(MeshFace(faces.size, listOf(a, d, c, b)))
+            }
+        }
+        val lastRow = 1 + (rings - 2) * segments
+        for (s in 0 until segments) {
+            val next = (s + 1) % segments
+            faces.add(MeshFace(faces.size, listOf(bottomId, lastRow + next, lastRow + s)))
+        }
+        return MeshData(vertices, faces)
+    }
+
+    private fun cylinder(segments: Int): MeshData {
+        val vertices = mutableListOf<MeshVertex>()
+        for (y in listOf(-1f, 1f)) {
+            for (s in 0 until segments) {
+                val angle = 2.0 * Math.PI * s / segments
+                vertices.add(MeshVertex(vertices.size, MeshVec3(
+                    kotlin.math.cos(angle).toFloat(), y, kotlin.math.sin(angle).toFloat()
+                )))
+            }
+        }
+        val bottomCenter = vertices.size
+        vertices.add(MeshVertex(bottomCenter, MeshVec3(0f, -1f, 0f)))
+        val topCenter = vertices.size
+        vertices.add(MeshVertex(topCenter, MeshVec3(0f, 1f, 0f)))
+        val faces = mutableListOf<MeshFace>()
+        for (s in 0 until segments) {
+            val next = (s + 1) % segments
+            faces.add(MeshFace(faces.size, listOf(s, next, segments + next, segments + s)))
+            faces.add(MeshFace(faces.size, listOf(bottomCenter, next, s)))
+            faces.add(MeshFace(faces.size, listOf(topCenter, segments + s, segments + next)))
+        }
+        return MeshData(vertices, faces)
+    }
+}
