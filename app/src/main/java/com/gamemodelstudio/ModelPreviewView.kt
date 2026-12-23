@@ -18,25 +18,55 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     private val sceneRenderer = ModelPreviewRenderer()
     private var previousX = 0f
     private var previousY = 0f
+    private var previousSpan = 0f
+    private var previousMidX = 0f
+    private var previousMidY = 0f
 
     init {
         setEGLContextClientVersion(2)
         setRenderer(sceneRenderer)
         renderMode = RENDERMODE_CONTINUOUSLY
         setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                     previousX = event.x
                     previousY = event.y
+                    if (event.pointerCount >= 2) {
+                        previousSpan = pointerSpan(event)
+                        previousMidX = (event.getX(0) + event.getX(1)) * 0.5f
+                        previousMidY = (event.getY(0) + event.getY(1)) * 0.5f
+                    }
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.x - previousX
-                    val dy = event.y - previousY
-                    queueEvent { sceneRenderer.drag(dx, dy) }
+                    if (event.pointerCount >= 2) {
+                        val span = pointerSpan(event)
+                        val midX = (event.getX(0) + event.getX(1)) * 0.5f
+                        val midY = (event.getY(0) + event.getY(1)) * 0.5f
+                        if (previousSpan > 0f) {
+                            val zoomFactor = previousSpan / max(span, 1f)
+                            val panDx = midX - previousMidX
+                            val panDy = midY - previousMidY
+                            queueEvent {
+                                sceneRenderer.zoom(zoomFactor)
+                                sceneRenderer.pan(panDx, panDy)
+                            }
+                        }
+                        previousSpan = span
+                        previousMidX = midX
+                        previousMidY = midY
+                    } else {
+                        val dx = event.x - previousX
+                        val dy = event.y - previousY
+                        queueEvent { sceneRenderer.drag(dx, dy) }
+                        previousX = event.x
+                        previousY = event.y
+                    }
                     requestRender()
-                    previousX = event.x
-                    previousY = event.y
+                    true
+                }
+                MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    previousSpan = 0f
                     true
                 }
                 else -> true
@@ -44,9 +74,24 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         }
     }
 
+    private fun pointerSpan(event: MotionEvent): Float {
+        val dx = event.getX(0) - event.getX(1)
+        val dy = event.getY(0) - event.getY(1)
+        return kotlin.math.sqrt(dx * dx + dy * dy)
+    }
+
     fun addPrimitive(shape: String) {
         queueEvent { sceneRenderer.addPrimitive(shape) }
         requestRender()
+    }
+
+    fun zoom(factor: Float) {
+        cameraDistance = (cameraDistance * factor).coerceIn(2.5f, 24f)
+    }
+
+    fun pan(dx: Float, dy: Float) {
+        cameraPanX -= dx * cameraDistance * 0.0015f
+        cameraPanY += dy * cameraDistance * 0.0015f
     }
 
     fun setTool(tool: String) {
@@ -75,6 +120,9 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     @Volatile private var angleX = 22f
     @Volatile private var angleY = -28f
     private var activeTool = "انتخاب"
+    private var cameraDistance = 7f
+    private var cameraPanX = 0f
+    private var cameraPanY = 0f
     private val objects = mutableListOf<SceneObject>()
     private var selectedIndex = 0
     private val projection = FloatArray(16)
@@ -154,10 +202,15 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
         Matrix.perspectiveM(projection, 0, 45f, width.toFloat() / max(height, 1), 0.1f, 100f)
-        Matrix.setLookAtM(view, 0, 0f, 0f, 7f, 0f, 0f, 0f, 0f, 1f, 0f)
+        updateCamera()
+    }
+
+    private fun updateCamera() {
+        Matrix.setLookAtM(view, 0, cameraPanX, cameraPanY, cameraDistance, cameraPanX, cameraPanY, 0f, 0f, 1f, 0f)
     }
 
     override fun onDrawFrame(gl: GL10?) {
+        updateCamera()
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
         val position = GLES20.glGetAttribLocation(program, "aPosition")
