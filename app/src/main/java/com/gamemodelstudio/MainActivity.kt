@@ -39,6 +39,8 @@ fun GameModelStudioApp() {
     val previewView = remember { arrayOfNulls<ModelPreviewView>(1) }
     val sceneItems = remember { mutableStateListOf("Cube") }
     var selectedIndex by remember { mutableIntStateOf(0) }
+    var selectionMode by remember { mutableStateOf("Object") }
+    var pickedElement by remember { mutableStateOf("هنوز عنصری انتخاب نشده است") }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = StudioBg, surface = Panel)) {
         Scaffold(
@@ -68,9 +70,42 @@ fun GameModelStudioApp() {
                 item {
                     Text("نمای سه‌بعدی", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     AndroidView(
-                        factory = { context -> ModelPreviewView(context).also { previewView[0] = it } },
+                        factory = { context ->
+                            ModelPreviewView(context).also { view ->
+                                previewView[0] = view
+                                view.onElementPicked = { pickedElement = it }
+                                view.setSelectionMode(selectionMode)
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth().height(270.dp)
                     )
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("حالت انتخاب هندسه", color = Color.White)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Object", "Vertex", "Edge", "Face").forEach { mode ->
+                                    FilterChip(
+                                        selected = selectionMode == mode,
+                                        onClick = {
+                                            selectionMode = mode
+                                            previewView[0]?.setSelectionMode(mode)
+                                            pickedElement = "حالت انتخاب: $mode — روی مدل لمس کنید"
+                                        },
+                                        label = { Text(when (mode) {
+                                            "Object" -> "شیء"
+                                            "Vertex" -> "رأس"
+                                            "Edge" -> "یال"
+                                            else -> "وجه"
+                                        }) }
+                                    )
+                                }
+                            }
+                            Text("انتخاب فعلی: $pickedElement", color = Accent, fontSize = 12.sp)
+                            Text("برای انتخاب، یک بار روی مدل ضربه بزنید؛ برای چرخش دوربین انگشت را بکشید.", color = Color.LightGray, fontSize = 11.sp)
+                        }
+                    }
                 }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
