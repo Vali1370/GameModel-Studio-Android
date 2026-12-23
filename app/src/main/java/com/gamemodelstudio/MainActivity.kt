@@ -1,0 +1,126 @@
+package com.gamemodelstudio
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val StudioBg = Color(0xFF10141D)
+private val Panel = Color(0xFF1A2230)
+private val Accent = Color(0xFF62D6C8)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { GameModelStudioApp() }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GameModelStudioApp() {
+    var selectedTool by remember { mutableStateOf("انتخاب") }
+    var objectCount by remember { mutableIntStateOf(1) }
+    var selectedObject by remember { mutableStateOf("Cube") }
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = StudioBg, surface = Panel)) {
+        Scaffold(
+            containerColor = StudioBg,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text("GameModel Studio", fontSize = 18.sp)
+                            Text("ویرایشگر سه‌بعدی بازی", fontSize = 11.sp, color = Color.LightGray)
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { selectedTool = "خروجی GLB" }) {
+                            Icon(Icons.Default.FileDownload, contentDescription = "Export")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Panel)
+                )
+            }
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Text("نمای سه‌بعدی", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(270.dp)
+                            .background(Color(0xFF080C12), RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("◇", color = Accent, fontSize = 64.sp)
+                            Text("محیط نمایش سه‌بعدی", color = Color.White)
+                            Text("رندر تعاملی در مرحله بعد اضافه می‌شود", color = Color.Gray, fontSize = 11.sp)
+                        }
+                    }
+                }
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("ابزارهای سریع", color = Color.White, modifier = Modifier.weight(1f))
+                        Text("$objectCount شیء", color = Accent, fontSize = 12.sp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("انتخاب", "جابجایی", "چرخش", "مقیاس").forEach { tool ->
+                            FilterChip(selected = selectedTool == tool, onClick = { selectedTool = tool }, label = { Text(tool) })
+                        }
+                    }
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("افزودن شکل پایه", color = Color.White)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Cube", "Sphere", "Cylinder").forEach { shape ->
+                                    OutlinedButton(onClick = { selectedObject = shape; objectCount++ }) { Text(shape) }
+                                }
+                            }
+                            Text("انتخاب فعلی: $selectedObject", color = Accent, fontSize = 12.sp)
+                        }
+                    }
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("هوش مصنوعی", color = Color.White)
+                            Text("تولید مدل سه‌بعدی از توضیح متنی؛ اتصال به سرویس تولید مدل در مرحله یکپارچه‌سازی انجام می‌شود.", color = Color.LightGray, fontSize = 12.sp)
+                            OutlinedButton(onClick = { selectedTool = "تولید با هوش مصنوعی" }) {
+                                Icon(Icons.Default.Add, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("ساخت مدل با متن")
+                            }
+                        }
+                    }
+                }
+                item {
+                    Button(onClick = { selectedTool = "خروجی GLB" }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.FileDownload, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("آماده‌سازی خروجی برای Godot")
+                    }
+                    Text("بخش انتخاب‌شده: $selectedTool", color = Color.Gray, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
