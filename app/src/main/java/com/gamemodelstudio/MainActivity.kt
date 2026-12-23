@@ -36,7 +36,7 @@ fun GameModelStudioApp() {
     var selectedTool by remember { mutableStateOf("انتخاب") }
     var objectCount by remember { mutableIntStateOf(1) }
     var selectedObject by remember { mutableStateOf("Cube") }
-    var previewView by remember { mutableStateOf<ModelPreviewView?>(null) }
+    val previewView = remember { arrayOfNulls<ModelPreviewView>(1) }
     val sceneItems = remember { mutableStateListOf("Cube") }
     var selectedIndex by remember { mutableIntStateOf(0) }
 
@@ -68,7 +68,7 @@ fun GameModelStudioApp() {
                 item {
                     Text("نمای سه‌بعدی", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     AndroidView(
-                        factory = { context -> ModelPreviewView(context).also { previewView = it } },
+                        factory = { context -> ModelPreviewView(context).also { previewView[0] = it } },
                         modifier = Modifier.fillMaxWidth().height(270.dp)
                     )
                 }
@@ -79,7 +79,7 @@ fun GameModelStudioApp() {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("انتخاب", "جابجایی", "چرخش", "مقیاس").forEach { tool ->
-                            FilterChip(selected = selectedTool == tool, onClick = { selectedTool = tool; previewView?.setTool(tool) }, label = { Text(tool) })
+                            FilterChip(selected = selectedTool == tool, onClick = { selectedTool = tool; previewView[0]?.setTool(tool) }, label = { Text(tool) })
                         }
                     }
                 }
@@ -91,7 +91,7 @@ fun GameModelStudioApp() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     FilterChip(
                                         selected = selectedIndex == index,
-                                        onClick = { selectedIndex = index; selectedObject = name; previewView?.selectObject(index) },
+                                        onClick = { selectedIndex = index; selectedObject = name; previewView[0]?.selectObject(index) },
                                         label = { Text("${index + 1}. $name") }
                                     )
                                 }
@@ -106,7 +106,7 @@ fun GameModelStudioApp() {
                             Text("افزودن شکل پایه", color = Color.White)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("Cube", "Sphere", "Cylinder").forEach { shape ->
-                                    OutlinedButton(onClick = { selectedObject = shape; objectCount++; sceneItems.add(shape); selectedIndex = sceneItems.lastIndex; previewView?.addPrimitive(shape) }) { Text(shape) }
+                                    OutlinedButton(onClick = { selectedObject = shape; objectCount++; sceneItems.add(shape); selectedIndex = sceneItems.lastIndex; previewView[0]?.addPrimitive(shape) }) { Text(shape) }
                                 }
                             }
                             Text("انتخاب فعلی: $selectedObject", color = Accent, fontSize = 12.sp)
