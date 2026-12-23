@@ -7,6 +7,10 @@
 - [x] Scene object list and selection
 - [x] Gesture-based move, rotate and scale for the selected object
 - [ ] Visual transform gizmos and axis-constrained editing
+- [x] Two-finger pinch zoom and pan camera gestures
+- [ ] Ground grid, axes and standard camera presets
+
+See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source projects and license-aware adaptation notes.
 
 ## Phase 2 — Modeling
 - [ ] Editable mesh data model
