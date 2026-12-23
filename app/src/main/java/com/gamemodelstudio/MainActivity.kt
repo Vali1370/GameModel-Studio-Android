@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 
 private val StudioBg = Color(0xFF10141D)
 private val Panel = Color(0xFF1A2230)
@@ -63,17 +64,10 @@ fun GameModelStudioApp() {
             ) {
                 item {
                     Text("نمای سه‌بعدی", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    Box(
+                    AndroidView(
+                        factory = { context -> ModelPreviewView(context) },
                         modifier = Modifier.fillMaxWidth().height(270.dp)
-                            .background(Color(0xFF080C12), RoundedCornerShape(18.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("◇", color = Accent, fontSize = 64.sp)
-                            Text("محیط نمایش سه‌بعدی", color = Color.White)
-                            Text("رندر تعاملی در مرحله بعد اضافه می‌شود", color = Color.Gray, fontSize = 11.sp)
-                        }
-                    }
+                    )
                 }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
