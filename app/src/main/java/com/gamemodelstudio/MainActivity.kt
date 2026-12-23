@@ -36,6 +36,7 @@ fun GameModelStudioApp() {
     var selectedTool by remember { mutableStateOf("انتخاب") }
     var objectCount by remember { mutableIntStateOf(1) }
     var selectedObject by remember { mutableStateOf("Cube") }
+    var previewView by remember { mutableStateOf<ModelPreviewView?>(null) }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = StudioBg, surface = Panel)) {
         Scaffold(
@@ -65,7 +66,7 @@ fun GameModelStudioApp() {
                 item {
                     Text("نمای سه‌بعدی", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     AndroidView(
-                        factory = { context -> ModelPreviewView(context) },
+                        factory = { context -> ModelPreviewView(context).also { previewView = it } },
                         modifier = Modifier.fillMaxWidth().height(270.dp)
                     )
                 }
@@ -76,7 +77,7 @@ fun GameModelStudioApp() {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("انتخاب", "جابجایی", "چرخش", "مقیاس").forEach { tool ->
-                            FilterChip(selected = selectedTool == tool, onClick = { selectedTool = tool }, label = { Text(tool) })
+                            FilterChip(selected = selectedTool == tool, onClick = { selectedTool = tool; previewView?.setTool(tool) }, label = { Text(tool) })
                         }
                     }
                 }
@@ -86,7 +87,7 @@ fun GameModelStudioApp() {
                             Text("افزودن شکل پایه", color = Color.White)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("Cube", "Sphere", "Cylinder").forEach { shape ->
-                                    OutlinedButton(onClick = { selectedObject = shape; objectCount++ }) { Text(shape) }
+                                    OutlinedButton(onClick = { selectedObject = shape; objectCount++; previewView?.addPrimitive(shape) }) { Text(shape) }
                                 }
                             }
                             Text("انتخاب فعلی: $selectedObject", color = Accent, fontSize = 12.sp)
