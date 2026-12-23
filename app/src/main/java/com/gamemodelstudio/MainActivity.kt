@@ -37,6 +37,8 @@ fun GameModelStudioApp() {
     var objectCount by remember { mutableIntStateOf(1) }
     var selectedObject by remember { mutableStateOf("Cube") }
     var previewView by remember { mutableStateOf<ModelPreviewView?>(null) }
+    val sceneItems = remember { mutableStateListOf("Cube") }
+    var selectedIndex by remember { mutableIntStateOf(0) }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = StudioBg, surface = Panel)) {
         Scaffold(
@@ -83,11 +85,28 @@ fun GameModelStudioApp() {
                 }
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("فهرست اشیای صحنه", color = Color.White)
+                            sceneItems.forEachIndexed { index, name ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    FilterChip(
+                                        selected = selectedIndex == index,
+                                        onClick = { selectedIndex = index; selectedObject = name; previewView?.selectObject(index) },
+                                        label = { Text("${index + 1}. $name") }
+                                    )
+                                }
+                            }
+                            Text("شیء فعال: ${selectedIndex + 1} - $selectedObject", color = Accent, fontSize = 12.sp)
+                        }
+                    }
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("افزودن شکل پایه", color = Color.White)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("Cube", "Sphere", "Cylinder").forEach { shape ->
-                                    OutlinedButton(onClick = { selectedObject = shape; objectCount++; previewView?.addPrimitive(shape) }) { Text(shape) }
+                                    OutlinedButton(onClick = { selectedObject = shape; objectCount++; sceneItems.add(shape); selectedIndex = sceneItems.lastIndex; previewView?.addPrimitive(shape) }) { Text(shape) }
                                 }
                             }
                             Text("انتخاب فعلی: $selectedObject", color = Accent, fontSize = 12.sp)
