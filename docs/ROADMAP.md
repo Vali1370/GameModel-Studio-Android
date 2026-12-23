@@ -3,8 +3,10 @@
 ## Phase 1 — Android editor foundation
 - [x] Compose-based editor shell
 - [x] OpenGL ES viewport and touch orbit camera (initial cube preview)
-- [ ] Sphere and cylinder mesh generation (cube preview is implemented)
-- [ ] Object selection and transform gizmos
+- [x] Cube, UV sphere and cylinder triangle meshes
+- [x] Scene object list and selection
+- [x] Gesture-based move, rotate and scale for the selected object
+- [ ] Visual transform gizmos and axis-constrained editing
 
 ## Phase 2 — Modeling
 - [ ] Editable mesh data model
