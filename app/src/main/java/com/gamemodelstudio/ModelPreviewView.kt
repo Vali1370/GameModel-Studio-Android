@@ -31,7 +31,10 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    sceneRenderer.drag(event.x - previousX, event.y - previousY)
+                    val dx = event.x - previousX
+                    val dy = event.y - previousY
+                    queueEvent { sceneRenderer.drag(dx, dy) }
+                    requestRender()
                     previousX = event.x
                     previousY = event.y
                     true
@@ -41,6 +44,10 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         }
     }
 
+    fun selectObject(index: Int) {
+        if (index in objects.indices) selectedIndex = index
+    }
+
     fun addPrimitive(shape: String) {
         queueEvent { sceneRenderer.addPrimitive(shape) }
         requestRender()
@@ -48,6 +55,10 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
 
     fun setTool(tool: String) {
         queueEvent { sceneRenderer.setTool(tool) }
+    }
+
+    fun selectObject(index: Int) {
+        queueEvent { sceneRenderer.selectObject(index) }
     }
 }
 
