@@ -21,6 +21,9 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     private var previousSpan = 0f
     private var previousMidX = 0f
     private var previousMidY = 0f
+    private var downX = 0f
+    private var downY = 0f
+    var onElementPicked: ((String) -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
@@ -31,6 +34,8 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                     previousX = event.x
                     previousY = event.y
+                    downX = event.x
+                    downY = event.y
                     if (event.pointerCount >= 2) {
                         previousSpan = pointerSpan(event)
                         previousMidX = (event.getX(0) + event.getX(1)) * 0.5f
@@ -65,8 +70,20 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
                     requestRender()
                     true
                 }
-                MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
                     previousSpan = 0f
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    previousSpan = 0f
+                    if (kotlin.math.hypot(event.x - downX, event.y - downY) < 14f && event.pointerCount == 1) {
+                        val px = event.x
+                        val py = event.y
+                        queueEvent {
+                            val picked = sceneRenderer.pickElement(px, py, width.toFloat(), height.toFloat())
+                            post { onElementPicked?.invoke(picked) }
+                        }
+                    }
                     true
                 }
                 else -> true
@@ -92,6 +109,10 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     fun selectObject(index: Int) {
         queueEvent { sceneRenderer.selectObject(index) }
     }
+
+    fun setSelectionMode(mode: String) {
+        queueEvent { sceneRenderer.setSelectionMode(mode) }
+    }
 }
 
 private data class SceneObject(
@@ -112,6 +133,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     @Volatile private var angleX = 22f
     @Volatile private var angleY = -28f
     private var activeTool = "انتخاب"
+    private var selectionMode = "Object"
     private var cameraDistance = 7f
     private var cameraPanX = 0f
     private var cameraPanY = 0f
@@ -126,6 +148,10 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
 
     fun setTool(tool: String) {
         activeTool = tool
+    }
+
+    fun setSelectionMode(mode: String) {
+        selectionMode = mode
     }
 
     fun selectObject(index: Int) {
@@ -143,6 +169,127 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             x = ((index % 3) - 1) * 1.15f,
             z = -((index / 3) * 1.15f)))
         selectedIndex = objects.lastIndex
+    }
+
+
+    fun pickElement(screenX: Float, screenY: Float, width: Float, height: Float): String {
+        if (width <= 0f || height <= 0f || objects.isEmpty()) return "No element"
+        updateCamera()
+        val rotation = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+        Matrix.rotateM(rotation, 0, angleY, 0f, 1f, 0f)
+        Matrix.rotateM(rotation, 0, angleX, 1f, 0f, 0f)
+        val viewRotation = FloatArray(16)
+        Matrix.multiplyMM(viewRotation, 0, view, 0, rotation, 0)
+        val pv = FloatArray(16)
+        Matrix.multiplyMM(pv, 0, projection, 0, viewRotation, 0)
+        val nx = 2f * screenX / width - 1f
+        val ny = 1f - 2f * screenY / height
+        var best = 22f * 22f
+        var result = "No element"
+        var objectHit = -1
+
+        objects.forEachIndexed { objectIndex, item ->
+            val modelMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+            Matrix.translateM(modelMatrix, 0, item.x, item.y, item.z)
+            Matrix.rotateM(modelMatrix, 0, item.rotationY, 0f, 1f, 0f)
+            Matrix.rotateM(modelMatrix, 0, item.rotationX, 1f, 0f, 0f)
+            Matrix.rotateM(modelMatrix, 0, item.rotationZ, 0f, 0f, 1f)
+            Matrix.scaleM(modelMatrix, 0, item.scale, item.scale, item.scale)
+            val mvp = FloatArray(16)
+            Matrix.multiplyMM(mvp, 0, pv, 0, modelMatrix, 0)
+
+            fun screenPoint(p: MeshVec3): FloatArray? {
+                val clip = FloatArray(4)
+                Matrix.multiplyMV(clip, 0, mvp, 0, floatArrayOf(p.x, p.y, p.z, 1f), 0)
+                if (clip[3] <= 0.0001f) return null
+                val x = clip[0] / clip[3]
+                val y = clip[1] / clip[3]
+                val z = clip[2] / clip[3]
+                return floatArrayOf((x + 1f) * width / 2f, (1f - y) * height / 2f, z)
+            }
+
+            if (selectionMode == "Vertex") {
+                item.editableMesh.vertices.forEach { vertex ->
+                    val p = screenPoint(vertex.position) ?: return@forEach
+                    val dx = p[0] - screenX
+                    val dy = p[1] - screenY
+                    val distance = dx * dx + dy * dy
+                    if (distance < best && p[2] in -1f..1f) {
+                        best = distance
+                        result = "Vertex " + vertex.id + " · " + item.name
+                        objectHit = objectIndex
+                    }
+                }
+            } else if (selectionMode == "Edge") {
+                val byId = item.editableMesh.vertices.associateBy { it.id }
+                MeshTopology(item.editableMesh).edges.forEach { edge ->
+                    val a = screenPoint(byId.getValue(edge.firstVertexId).position) ?: return@forEach
+                    val b = screenPoint(byId.getValue(edge.secondVertexId).position) ?: return@forEach
+                    val vx = b[0] - a[0]
+                    val vy = b[1] - a[1]
+                    val len = vx * vx + vy * vy
+                    val t = if (len < 0.0001f) 0f else (((screenX-a[0])*vx + (screenY-a[1])*vy)/len).coerceIn(0f,1f)
+                    val dx = screenX - (a[0] + t * vx)
+                    val dy = screenY - (a[1] + t * vy)
+                    val distance = dx * dx + dy * dy
+                    if (distance < best && a[2] in -1f..1f && b[2] in -1f..1f) {
+                        best = distance
+                        result = "Edge " + edge.firstVertexId + "–" + edge.secondVertexId + " · " + item.name
+                        objectHit = objectIndex
+                    }
+                }
+            } else {
+                val inverse = FloatArray(16)
+                if (Matrix.invertM(inverse, 0, mvp, 0)) {
+                    fun unproject(z: Float): FloatArray {
+                        val out = FloatArray(4)
+                        Matrix.multiplyMV(out, 0, inverse, 0, floatArrayOf(nx, ny, z, 1f), 0)
+                        val w = if (kotlin.math.abs(out[3]) < 0.000001f) 1f else out[3]
+                        return floatArrayOf(out[0]/w, out[1]/w, out[2]/w)
+                    }
+                    val near = unproject(-1f)
+                    val far = unproject(1f)
+                    val direction = floatArrayOf(far[0]-near[0], far[1]-near[1], far[2]-near[2])
+                    var nearest = Float.POSITIVE_INFINITY
+                    var faceHit = -1
+                    val byId = item.editableMesh.vertices.associateBy { it.id }
+                    item.editableMesh.faces.forEach { face ->
+                        val points = face.vertexIds.map { byId.getValue(it).position }
+                        for (i in 1 until points.lastIndex) {
+                            val t = rayTriangle(near, direction, points[0], points[i], points[i+1])
+                            if (t != null && t < nearest) {
+                                nearest = t
+                                faceHit = face.id
+                            }
+                        }
+                    }
+                    if (faceHit >= 0 && nearest < best) {
+                        best = nearest
+                        result = if (selectionMode == "Face") "Face " + faceHit + " · " + item.name else item.name
+                        objectHit = objectIndex
+                    }
+                }
+            }
+        }
+        if (objectHit >= 0) selectedIndex = objectHit
+        return result
+    }
+
+    private fun rayTriangle(origin: FloatArray, direction: FloatArray, a: MeshVec3, b: MeshVec3, c: MeshVec3): Float? {
+        val e1 = floatArrayOf(b.x-a.x, b.y-a.y, b.z-a.z)
+        val e2 = floatArrayOf(c.x-a.x, c.y-a.y, c.z-a.z)
+        val p = floatArrayOf(direction[1]*e2[2]-direction[2]*e2[1], direction[2]*e2[0]-direction[0]*e2[2], direction[0]*e2[1]-direction[1]*e2[0])
+        val det = e1[0]*p[0]+e1[1]*p[1]+e1[2]*p[2]
+        if (kotlin.math.abs(det) < 0.000001f) return null
+        val inv = 1f / det
+        val tvec = floatArrayOf(origin[0]-a.x, origin[1]-a.y, origin[2]-a.z)
+        val u = (tvec[0]*p[0]+tvec[1]*p[1]+tvec[2]*p[2]) * inv
+        if (u < 0f || u > 1f) return null
+        val q = floatArrayOf(tvec[1]*e1[2]-tvec[2]*e1[1], tvec[2]*e1[0]-tvec[0]*e1[2], tvec[0]*e1[1]-tvec[1]*e1[0])
+        val v = (direction[0]*q[0]+direction[1]*q[1]+direction[2]*q[2]) * inv
+        if (v < 0f || u+v > 1f) return null
+        val t = (e2[0]*q[0]+e2[1]*q[1]+e2[2]*q[2]) * inv
+        return if (t >= 0f) t else null
     }
 
     fun zoom(factor: Float) {
