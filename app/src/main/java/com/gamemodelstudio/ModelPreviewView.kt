@@ -88,6 +88,10 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         activeTool = tool
     }
 
+    fun selectObject(index: Int) {
+        if (index in objects.indices) selectedIndex = index
+    }
+
     fun addPrimitive(shape: String) {
         val mesh = when (shape) {
             "Sphere" -> createSphere()
