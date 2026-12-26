@@ -42,6 +42,9 @@ fun GameModelStudioApp() {
     var selectionMode by remember { mutableStateOf("Object") }
     var pickedElement by remember { mutableStateOf("هنوز عنصری انتخاب نشده است") }
     var meshOperationStatus by remember { mutableStateOf("یک رأس، یال یا وجه را انتخاب کنید.") }
+    var extrudeDistance by remember { mutableFloatStateOf(0.35f) }
+    var insetAmount by remember { mutableFloatStateOf(0.18f) }
+    var bevelAmount by remember { mutableFloatStateOf(0.15f) }
     var multiSelectEnabled by remember { mutableStateOf(false) }
     var multiElementSelectEnabled by remember { mutableStateOf(false) }
     var selectedObjectCount by remember { mutableIntStateOf(1) }
@@ -191,19 +194,40 @@ fun GameModelStudioApp() {
                     Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("ویرایش مستقیم هندسه", color = Color.White)
+                            Text("فاصله Extrude: ${"%.2f".format(extrudeDistance)}", color = Color.LightGray, fontSize = 12.sp)
+                            Slider(
+                                value = extrudeDistance,
+                                onValueChange = { extrudeDistance = it },
+                                valueRange = -1f..1f
+                            )
+                            Text("مقدار Inset: ${"%.2f".format(insetAmount)}", color = Color.LightGray, fontSize = 12.sp)
+                            Slider(
+                                value = insetAmount,
+                                onValueChange = { insetAmount = it },
+                                valueRange = 0.02f..0.45f
+                            )
+                            Text("مقدار Bevel: ${"%.2f".format(bevelAmount)}", color = Color.LightGray, fontSize = 12.sp)
+                            Slider(
+                                value = bevelAmount,
+                                onValueChange = { bevelAmount = it },
+                                valueRange = 0.02f..0.45f
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OutlinedButton(
-                                    onClick = { previewView[0]?.extrudeSelectedFace() },
+                                    onClick = {
+                                        val distance = if (extrudeDistance >= 0f) maxOf(0.02f, extrudeDistance) else minOf(-0.02f, extrudeDistance)
+                                        previewView[0]?.extrudeSelectedFace(distance)
+                                    },
                                     modifier = Modifier.weight(1f)
                                 ) { Text("Extrude وجه") }
                                 OutlinedButton(
-                                    onClick = { previewView[0]?.insetSelectedFace() },
+                                    onClick = { previewView[0]?.insetSelectedFace(insetAmount) },
                                     modifier = Modifier.weight(1f)
                                 ) { Text("Inset وجه") }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OutlinedButton(
-                                    onClick = { previewView[0]?.bevelSelectedEdge() },
+                                    onClick = { previewView[0]?.bevelSelectedEdge(bevelAmount) },
                                     modifier = Modifier.weight(1f)
                                 ) { Text("Bevel یال") }
                                 OutlinedButton(
@@ -212,6 +236,10 @@ fun GameModelStudioApp() {
                                 ) { Text("Merge رأس با همسایه") }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = { previewView[0]?.deleteSelectedVertices() },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("حذف رأس‌های انتخابی") }
                                 OutlinedButton(
                                     onClick = { previewView[0]?.mergeSelectedVertices() },
                                     modifier = Modifier.weight(1f)
