@@ -177,6 +177,14 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun deleteSelectedVertices() {
+        queueEvent {
+            val success = sceneRenderer.deleteSelectedVertices()
+            post { onMeshOperationResult?.invoke(if (success) "رأس‌ها و وجه‌های وابسته حذف شدند" else "ابتدا یک یا چند رأس انتخاب کنید") }
+        }
+        requestRender()
+    }
+
     fun undoTransform() {
         queueEvent { sceneRenderer.undoTransform() }
         requestRender()
@@ -465,6 +473,17 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         val item = objects.getOrNull(selectedIndex) ?: return false
         if (selectedFaceIds.isEmpty()) return false
         val edited = runCatching { MeshOperations.deleteFaces(item.editableMesh, selectedFaceIds.toSet()) }.getOrNull() ?: return false
+        saveGeometryUndo()
+        item.editableMesh = edited
+        rebuildRenderMesh(item)
+        clearElementSelection()
+        return true
+    }
+
+    fun deleteSelectedVertices(): Boolean {
+        val item = objects.getOrNull(selectedIndex) ?: return false
+        if (selectedVertexIds.isEmpty()) return false
+        val edited = runCatching { MeshOperations.deleteVertices(item.editableMesh, selectedVertexIds.toSet()) }.getOrNull() ?: return false
         saveGeometryUndo()
         item.editableMesh = edited
         rebuildRenderMesh(item)
