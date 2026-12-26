@@ -113,6 +113,17 @@ object MeshOperations {
         return MeshData(mesh.vertices + newVertices, updatedFaces + bevelFace)
     }
 
+
+    /** Removes selected polygon faces and prunes vertices that are no longer referenced. */
+    fun deleteFaces(mesh: MeshData, faceIds: Set<Int>): MeshData {
+        require(faceIds.isNotEmpty()) { "Select at least one face to delete" }
+        require(faceIds.all { id -> mesh.faces.any { it.id == id } }) { "One or more selected faces do not exist" }
+        val remainingFaces = mesh.faces.filterNot { it.id in faceIds }
+        val usedVertexIds = remainingFaces.flatMap { it.vertexIds }.toSet()
+        val remainingVertices = mesh.vertices.filter { it.id in usedVertexIds }
+        return MeshData(remainingVertices, remainingFaces)
+    }
+
     /** Merges two or more vertices at their centroid, keeping the smallest selected ID. */
     fun mergeVertices(mesh: MeshData, vertexIds: Set<Int>): MeshData {
         require(vertexIds.size >= 2) { "Select at least two vertices to merge" }
