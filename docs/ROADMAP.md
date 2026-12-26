@@ -6,6 +6,7 @@
 - [x] Cube, UV sphere and cylinder triangle meshes
 - [x] Scene object list and selection
 - [x] Gesture-based move, rotate and scale for the selected object
+- [x] Independent X/Y/Z object scaling with visible RGB scale handles
 - [x] Basic RGB translation gizmo and X/Y/Z constrained move tools
 - [x] RGB rotation rings and X/Y/Z constrained rotation tools
 - [x] Two-finger pinch zoom and pan camera gestures
