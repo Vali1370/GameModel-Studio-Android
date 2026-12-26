@@ -656,6 +656,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         }
 
         if (objectHit >= 0) {
+            if (selectedIndex != objectHit) clearElementSelection()
             if (selectionMode == "Object" && multiSelectEnabled) {
                 toggleObjectSelection(objectHit)
             } else {
