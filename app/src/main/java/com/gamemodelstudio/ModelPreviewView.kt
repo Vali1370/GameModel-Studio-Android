@@ -152,10 +152,21 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
 
     fun setSelectionMode(mode: String) {
         selectionMode = mode
+        clearElementSelection()
+    }
+
+    private fun clearElementSelection() {
+        selectedElementMode = "Object"
+        selectedVertexId = null
+        selectedEdge = null
+        selectedFaceId = null
     }
 
     fun selectObject(index: Int) {
-        if (index in objects.indices) selectedIndex = index
+        if (index in objects.indices) {
+            selectedIndex = index
+            clearElementSelection()
+        }
     }
 
     fun addPrimitive(shape: String) {
@@ -169,6 +180,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             x = ((index % 3) - 1) * 1.15f,
             z = -((index / 3) * 1.15f)))
         selectedIndex = objects.lastIndex
+        clearElementSelection()
     }
 
 
