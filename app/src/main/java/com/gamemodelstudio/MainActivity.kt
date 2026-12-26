@@ -41,6 +41,7 @@ fun GameModelStudioApp() {
     var selectedIndex by remember { mutableIntStateOf(0) }
     var selectionMode by remember { mutableStateOf("Object") }
     var pickedElement by remember { mutableStateOf("هنوز عنصری انتخاب نشده است") }
+    var meshOperationStatus by remember { mutableStateOf("یک رأس، یال یا وجه را انتخاب کنید.") }
     var multiSelectEnabled by remember { mutableStateOf(false) }
     var selectedObjectCount by remember { mutableIntStateOf(1) }
     var selectedObjectIndices by remember { mutableStateOf(setOf(0)) }
@@ -77,6 +78,7 @@ fun GameModelStudioApp() {
                             ModelPreviewView(context).also { view ->
                                 previewView[0] = view
                                 view.onElementPicked = { pickedElement = it }
+                                view.onMeshOperationResult = { meshOperationStatus = it }
                                 view.onSelectionCountChanged = { selectedObjectCount = it }
                                 view.onSelectedObjectsChanged = { selectedObjectIndices = it.toSet() }
                                 view.setSelectionMode(selectionMode)
@@ -209,6 +211,7 @@ fun GameModelStudioApp() {
                                 color = Color.LightGray,
                                 fontSize = 11.sp
                             )
+                            Text(meshOperationStatus, color = Accent, fontSize = 12.sp)
                         }
                     }
                 }
