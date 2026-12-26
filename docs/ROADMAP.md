@@ -6,7 +6,7 @@
 - [x] Cube, UV sphere and cylinder triangle meshes
 - [x] Scene object list and selection
 - [x] Gesture-based move, rotate and scale for the selected object
-- [ ] Visual transform gizmos and axis-constrained editing
+- [x] Basic RGB translation gizmo and X/Y/Z constrained move tools
 - [x] Two-finger pinch zoom and pan camera gestures
 - [ ] Ground grid, axes and standard camera presets
 
