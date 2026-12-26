@@ -170,13 +170,43 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         queueEvent { sceneRenderer.setCameraPreset(preset) }
         requestRender()
     }
+
+    fun extrudeSelectedFace(distance: Float = 0.35f) {
+        queueEvent { sceneRenderer.extrudeSelectedFace(distance) }
+        requestRender()
+    }
+
+    fun insetSelectedFace(amount: Float = 0.18f) {
+        queueEvent { sceneRenderer.insetSelectedFace(amount) }
+        requestRender()
+    }
+
+    fun bevelSelectedEdge(amount: Float = 0.15f) {
+        queueEvent { sceneRenderer.bevelSelectedEdge(amount) }
+        requestRender()
+    }
+
+    fun mergeSelectedVertexWithNearest() {
+        queueEvent { sceneRenderer.mergeSelectedVertexWithNearest() }
+        requestRender()
+    }
+
+    fun undoGeometry() {
+        queueEvent { sceneRenderer.undoGeometry() }
+        requestRender()
+    }
+
+    fun redoGeometry() {
+        queueEvent { sceneRenderer.redoGeometry() }
+        requestRender()
+    }
 }
 
 private data class SceneObject(
     val name: String,
-    val vertices: FloatBuffer,
-    val vertexCount: Int,
-    val editableMesh: MeshData,
+    var vertices: FloatBuffer,
+    var vertexCount: Int,
+    var editableMesh: MeshData,
     var x: Float = 0f,
     var y: Float = 0f,
     var z: Float = 0f,
@@ -199,6 +229,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     private val redoHistory = mutableListOf<List<ObjectTransform>>()
     private var gestureStart: List<ObjectTransform>? = null
     private val historyLimit = 50
+    private val geometryUndo = mutableListOf<List<MeshData>>()
+    private val geometryRedo = mutableListOf<List<MeshData>>()
     @Volatile private var angleX = 22f
     @Volatile private var angleY = -28f
     private var activeTool = "انتخاب"
@@ -280,6 +312,91 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         val next = redoHistory.removeLastOrNull() ?: return
         undoHistory.add(captureTransforms())
         restoreTransforms(next)
+    }
+
+    private fun saveGeometryUndo() {
+        geometryUndo.add(objects.map { it.editableMesh })
+        if (geometryUndo.size > historyLimit) geometryUndo.removeAt(0)
+        geometryRedo.clear()
+    }
+
+    fun undoGeometry() {
+        val previous = geometryUndo.removeLastOrNull() ?: return
+        geometryRedo.add(objects.map { it.editableMesh })
+        objects.forEachIndexed { index, item ->
+            previous.getOrNull(index)?.let { mesh -> item.editableMesh = mesh; rebuildRenderMesh(item) }
+        }
+        clearElementSelection()
+    }
+
+    fun redoGeometry() {
+        val next = geometryRedo.removeLastOrNull() ?: return
+        geometryUndo.add(objects.map { it.editableMesh })
+        objects.forEachIndexed { index, item ->
+            next.getOrNull(index)?.let { mesh -> item.editableMesh = mesh; rebuildRenderMesh(item) }
+        }
+        clearElementSelection()
+    }
+
+    private fun rebuildRenderMesh(item: SceneObject) {
+        val triangles = mutableListOf<FloatArray>()
+        val colors = mutableListOf<FloatArray>()
+        val byId = item.editableMesh.vertices.associateBy { it.id }
+        val palette = listOf(
+            floatArrayOf(.20f,.82f,.75f), floatArrayOf(.12f,.52f,.58f),
+            floatArrayOf(.28f,.90f,.80f), floatArrayOf(.10f,.42f,.48f),
+            floatArrayOf(.18f,.68f,.72f), floatArrayOf(.34f,.76f,.86f)
+        )
+        item.editableMesh.faces.forEachIndexed { index, face ->
+            val points = face.vertexIds.map { byId.getValue(it).position }
+            val shade = palette[index % palette.size]
+            for (i in 1 until points.lastIndex) {
+                val a = points[0]; val b = points[i]; val d = points[i + 1]
+                triangles.add(floatArrayOf(a.x,a.y,a.z, b.x,b.y,b.z, d.x,d.y,d.z))
+                colors.add(shade)
+            }
+        }
+        val packed = packTriangles(triangles, colors)
+        item.vertices = packed.first
+        item.vertexCount = packed.second
+    }
+
+    fun extrudeSelectedFace(distance: Float) {
+        val item = objects.getOrNull(selectedIndex) ?: return
+        val faceId = selectedFaceId ?: return
+        runCatching { MeshOperations.extrudeFace(item.editableMesh, faceId, distance) }
+            .onSuccess { edited -> saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection() }
+    }
+
+    fun insetSelectedFace(amount: Float) {
+        val item = objects.getOrNull(selectedIndex) ?: return
+        val faceId = selectedFaceId ?: return
+        runCatching { MeshOperations.insetFace(item.editableMesh, faceId, amount) }
+            .onSuccess { edited -> saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection() }
+    }
+
+    fun bevelSelectedEdge(amount: Float) {
+        val item = objects.getOrNull(selectedIndex) ?: return
+        val edge = selectedEdge ?: return
+        runCatching { MeshOperations.bevelEdge(item.editableMesh, edge, amount) }
+            .onSuccess { edited -> saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection() }
+    }
+
+    fun mergeSelectedVertexWithNearest() {
+        val item = objects.getOrNull(selectedIndex) ?: return
+        val vertexId = selectedVertexId ?: return
+        val byId = item.editableMesh.vertices.associateBy { it.id }
+        val source = byId[vertexId] ?: return
+        val candidates = MeshTopology(item.editableMesh).vertexNeighbors[vertexId].orEmpty()
+            .mapNotNull { byId[it] }
+        val nearest = candidates.minByOrNull { vertex ->
+            val dx = vertex.position.x - source.position.x
+            val dy = vertex.position.y - source.position.y
+            val dz = vertex.position.z - source.position.z
+            dx * dx + dy * dy + dz * dz
+        } ?: return
+        runCatching { MeshOperations.mergeVertices(item.editableMesh, setOf(vertexId, nearest.id)) }
+            .onSuccess { edited -> saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection() }
     }
 
     fun setSelectionMode(mode: String) {
