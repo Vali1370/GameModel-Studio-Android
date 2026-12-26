@@ -10,7 +10,8 @@
 - [x] Basic RGB translation gizmo and X/Y/Z constrained move tools
 - [x] RGB rotation rings and X/Y/Z constrained rotation tools
 - [x] Two-finger pinch zoom and pan camera gestures
-- [ ] Ground grid, axes and standard camera presets
+- [x] Ground grid and RGB world axes in the viewport
+- [x] Standard isometric, front, back, left, right and top camera presets
 
 See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source projects and license-aware adaptation notes.
 
