@@ -26,6 +26,7 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     var onElementPicked: ((String) -> Unit)? = null
     var onSelectionCountChanged: ((Int) -> Unit)? = null
     var onSelectedObjectsChanged: ((List<Int>) -> Unit)? = null
+    var onMeshOperationResult: ((String) -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
@@ -172,22 +173,34 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     }
 
     fun extrudeSelectedFace(distance: Float = 0.35f) {
-        queueEvent { sceneRenderer.extrudeSelectedFace(distance) }
+        queueEvent {
+            val success = sceneRenderer.extrudeSelectedFace(distance)
+            post { onMeshOperationResult?.invoke(if (success) "Extrude با موفقیت انجام شد" else "برای Extrude ابتدا یک وجه انتخاب کنید") }
+        }
         requestRender()
     }
 
     fun insetSelectedFace(amount: Float = 0.18f) {
-        queueEvent { sceneRenderer.insetSelectedFace(amount) }
+        queueEvent {
+            val success = sceneRenderer.insetSelectedFace(amount)
+            post { onMeshOperationResult?.invoke(if (success) "Inset با موفقیت انجام شد" else "برای Inset ابتدا یک وجه انتخاب کنید") }
+        }
         requestRender()
     }
 
     fun bevelSelectedEdge(amount: Float = 0.15f) {
-        queueEvent { sceneRenderer.bevelSelectedEdge(amount) }
+        queueEvent {
+            val success = sceneRenderer.bevelSelectedEdge(amount)
+            post { onMeshOperationResult?.invoke(if (success) "Bevel با موفقیت انجام شد" else "برای Bevel یک یال مشترک میان دو وجه انتخاب کنید") }
+        }
         requestRender()
     }
 
     fun mergeSelectedVertexWithNearest() {
-        queueEvent { sceneRenderer.mergeSelectedVertexWithNearest() }
+        queueEvent {
+            val success = sceneRenderer.mergeSelectedVertexWithNearest()
+            post { onMeshOperationResult?.invoke(if (success) "Merge رأس‌ها انجام شد" else "برای Merge ابتدا یک رأس انتخاب کنید") }
+        }
         requestRender()
     }
 
@@ -361,32 +374,35 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         item.vertexCount = packed.second
     }
 
-    fun extrudeSelectedFace(distance: Float) {
-        val item = objects.getOrNull(selectedIndex) ?: return
-        val faceId = selectedFaceId ?: return
-        runCatching { MeshOperations.extrudeFace(item.editableMesh, faceId, distance) }
-            .onSuccess { edited -> saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection() }
+    fun extrudeSelectedFace(distance: Float): Boolean {
+        val item = objects.getOrNull(selectedIndex) ?: return false
+        val faceId = selectedFaceId ?: return false
+        val edited = runCatching { MeshOperations.extrudeFace(item.editableMesh, faceId, distance) }.getOrNull() ?: return false
+        saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection()
+        return true
     }
 
-    fun insetSelectedFace(amount: Float) {
-        val item = objects.getOrNull(selectedIndex) ?: return
-        val faceId = selectedFaceId ?: return
-        runCatching { MeshOperations.insetFace(item.editableMesh, faceId, amount) }
-            .onSuccess { edited -> saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection() }
+    fun insetSelectedFace(amount: Float): Boolean {
+        val item = objects.getOrNull(selectedIndex) ?: return false
+        val faceId = selectedFaceId ?: return false
+        val edited = runCatching { MeshOperations.insetFace(item.editableMesh, faceId, amount) }.getOrNull() ?: return false
+        saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection()
+        return true
     }
 
-    fun bevelSelectedEdge(amount: Float) {
-        val item = objects.getOrNull(selectedIndex) ?: return
-        val edge = selectedEdge ?: return
-        runCatching { MeshOperations.bevelEdge(item.editableMesh, edge, amount) }
-            .onSuccess { edited -> saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection() }
+    fun bevelSelectedEdge(amount: Float): Boolean {
+        val item = objects.getOrNull(selectedIndex) ?: return false
+        val edge = selectedEdge ?: return false
+        val edited = runCatching { MeshOperations.bevelEdge(item.editableMesh, edge, amount) }.getOrNull() ?: return false
+        saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection()
+        return true
     }
 
-    fun mergeSelectedVertexWithNearest() {
-        val item = objects.getOrNull(selectedIndex) ?: return
-        val vertexId = selectedVertexId ?: return
+    fun mergeSelectedVertexWithNearest(): Boolean {
+        val item = objects.getOrNull(selectedIndex) ?: return false
+        val vertexId = selectedVertexId ?: return false
         val byId = item.editableMesh.vertices.associateBy { it.id }
-        val source = byId[vertexId] ?: return
+        val source = byId[vertexId] ?: return false
         val candidates = MeshTopology(item.editableMesh).vertexNeighbors[vertexId].orEmpty()
             .mapNotNull { byId[it] }
         val nearest = candidates.minByOrNull { vertex ->
@@ -394,9 +410,10 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             val dy = vertex.position.y - source.position.y
             val dz = vertex.position.z - source.position.z
             dx * dx + dy * dy + dz * dz
-        } ?: return
-        runCatching { MeshOperations.mergeVertices(item.editableMesh, setOf(vertexId, nearest.id)) }
-            .onSuccess { edited -> saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection() }
+        } ?: return false
+        val edited = runCatching { MeshOperations.mergeVertices(item.editableMesh, setOf(vertexId, nearest.id)) }.getOrNull() ?: return false
+        saveGeometryUndo(); item.editableMesh = edited; rebuildRenderMesh(item); clearElementSelection()
+        return true
     }
 
     fun setSelectionMode(mode: String) {
