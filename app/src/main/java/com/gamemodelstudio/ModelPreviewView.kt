@@ -495,32 +495,31 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     fun drag(dx: Float, dy: Float) {
         val targets = (if (multiSelectEnabled) selectedObjectIndices else setOf(selectedIndex))
             .mapNotNull { objects.getOrNull(it) }
-        val selected = objects.getOrNull(selectedIndex)
         targets.forEach { item ->
         when (activeTool) {
-            "جابجایی" -> if (selected != null) {
-                selected.x += dx * 0.008f
-                selected.y -= dy * 0.008f
+            "جابجایی" -> {
+                item.x += dx * 0.008f
+                item.y -= dy * 0.008f
             }
-            "جابجایی X" -> if (selected != null) selected.x += dx * 0.008f
-            "جابجایی Y" -> if (selected != null) selected.y -= dy * 0.008f
-            "جابجایی Z" -> if (selected != null) selected.z += (dx - dy) * 0.006f
-            "چرخش" -> if (selected != null) {
-                selected.rotationY += dx * 0.7f
-                selected.rotationX += dy * 0.7f
+            "جابجایی X" -> item.x += dx * 0.008f
+            "جابجایی Y" -> item.y -= dy * 0.008f
+            "جابجایی Z" -> item.z += (dx - dy) * 0.006f
+            "چرخش" -> {
+                item.rotationY += dx * 0.7f
+                item.rotationX += dy * 0.7f
             }
-            "چرخش X" -> if (selected != null) selected.rotationX += dy * 0.7f
-            "چرخش Y" -> if (selected != null) selected.rotationY += dx * 0.7f
-            "چرخش Z" -> if (selected != null) selected.rotationZ += dx * 0.7f
-            "مقیاس" -> if (selected != null) {
+            "چرخش X" -> item.rotationX += dy * 0.7f
+            "چرخش Y" -> item.rotationY += dx * 0.7f
+            "چرخش Z" -> item.rotationZ += dx * 0.7f
+            "مقیاس" -> {
                 val factor = (1f + (dx - dy) * 0.003f).coerceIn(0.85f, 1.15f)
-                selected.scaleX = (selected.scaleX * factor).coerceIn(0.1f, 5f)
-                selected.scaleY = (selected.scaleY * factor).coerceIn(0.1f, 5f)
-                selected.scaleZ = (selected.scaleZ * factor).coerceIn(0.1f, 5f)
+                item.scaleX = (item.scaleX * factor).coerceIn(0.1f, 5f)
+                item.scaleY = (item.scaleY * factor).coerceIn(0.1f, 5f)
+                item.scaleZ = (item.scaleZ * factor).coerceIn(0.1f, 5f)
             }
-            "مقیاس X" -> if (selected != null) selected.scaleX = (selected.scaleX + dx * 0.006f).coerceIn(0.1f, 5f)
-            "مقیاس Y" -> if (selected != null) selected.scaleY = (selected.scaleY - dy * 0.006f).coerceIn(0.1f, 5f)
-            "مقیاس Z" -> if (selected != null) selected.scaleZ = (selected.scaleZ + (dx - dy) * 0.004f).coerceIn(0.1f, 5f)
+            "مقیاس X" -> item.scaleX = (item.scaleX + dx * 0.006f).coerceIn(0.1f, 5f)
+            "مقیاس Y" -> item.scaleY = (item.scaleY - dy * 0.006f).coerceIn(0.1f, 5f)
+            "مقیاس Z" -> item.scaleZ = (item.scaleZ + (dx - dy) * 0.004f).coerceIn(0.1f, 5f)
             else -> {
                 // Camera orbit is handled once, outside the selected-object loop.
             }
