@@ -83,6 +83,22 @@ fun GameModelStudioApp() {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("تاریخچه تغییر شکل", color = Color.White)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { previewView[0]?.undoTransform() }, modifier = Modifier.weight(1f)) {
+                                    Text("↶ بازگشت")
+                                }
+                                OutlinedButton(onClick = { previewView[0]?.redoTransform() }, modifier = Modifier.weight(1f)) {
+                                    Text("↷ تکرار")
+                                }
+                            }
+                            Text("بازگشت و تکرار برای جابه‌جایی، چرخش و مقیاس‌دهی؛ حداکثر ۵۰ مرحله.", color = Color.LightGray, fontSize = 11.sp)
+                        }
+                    }
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("حالت انتخاب هندسه", color = Color.White)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("Object", "Vertex", "Edge", "Face").forEach { mode ->
