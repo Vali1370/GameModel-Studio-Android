@@ -26,7 +26,6 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 - [x] Multi-select vertices, edges and faces with viewport highlighting
 - [x] Merge selected vertices and delete selected faces with orphan-vertex cleanup
 - [x] Core non-destructive mesh algorithms: face extrude, face inset, manifold edge bevel and vertex merge (unit tests added)
-- [x] Multi-element selection and merge for multiple vertices; multi-face selection and face deletion
 - [x] Selected-vertex deletion with dependent-face removal and orphan-vertex cleanup (unit tests added)
 - [x] Adjustable Extrude distance, Inset amount and Bevel amount in the editor UI
 - [x] Undo / redo history for object move, rotation and scale gestures (50-step limit; mesh edits and scene structure excluded)
