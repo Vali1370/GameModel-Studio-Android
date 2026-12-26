@@ -17,7 +17,8 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 - [x] Mesh edge and adjacency topology extraction
 - [x] Connect viewport scene objects to persistent editable primitive topology
 - [x] Screen-space vertex and edge picking with ray-cast face picking
-- [ ] Visual selection highlighting and multi-select
+- [x] Visible vertex marker, selected edge line and selected face outline overlays
+- [ ] Multi-select
 - [ ] Extrude, inset, bevel, merge
 - [ ] Undo / redo command stack
 
