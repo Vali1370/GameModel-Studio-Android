@@ -25,6 +25,7 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     private var downY = 0f
     var onElementPicked: ((String) -> Unit)? = null
     var onSelectionCountChanged: ((Int) -> Unit)? = null
+    var onSelectedObjectsChanged: ((List<Int>) -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
@@ -90,9 +91,11 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
                         queueEvent {
                             val picked = sceneRenderer.pickElement(px, py, width.toFloat(), height.toFloat())
                             val count = sceneRenderer.selectedObjectCount()
+                            val selected = sceneRenderer.selectedObjectIndices()
                             post {
                                 onElementPicked?.invoke(picked)
                                 onSelectionCountChanged?.invoke(count)
+                                onSelectedObjectsChanged?.invoke(selected)
                             }
                         }
                     }
@@ -121,21 +124,30 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     fun selectObject(index: Int) {
         queueEvent {
             sceneRenderer.selectObject(index)
-            post { onSelectionCountChanged?.invoke(sceneRenderer.selectedObjectCount()) }
+            post {
+                onSelectionCountChanged?.invoke(sceneRenderer.selectedObjectCount())
+                onSelectedObjectsChanged?.invoke(sceneRenderer.selectedObjectIndices())
+            }
         }
     }
 
     fun setMultiSelectEnabled(enabled: Boolean) {
         queueEvent {
             sceneRenderer.setMultiSelectEnabled(enabled)
-            post { onSelectionCountChanged?.invoke(sceneRenderer.selectedObjectCount()) }
+            post {
+                onSelectionCountChanged?.invoke(sceneRenderer.selectedObjectCount())
+                onSelectedObjectsChanged?.invoke(sceneRenderer.selectedObjectIndices())
+            }
         }
     }
 
     fun toggleObjectSelection(index: Int) {
         queueEvent {
             sceneRenderer.toggleObjectSelection(index)
-            post { onSelectionCountChanged?.invoke(sceneRenderer.selectedObjectCount()) }
+            post {
+                onSelectionCountChanged?.invoke(sceneRenderer.selectedObjectCount())
+                onSelectedObjectsChanged?.invoke(sceneRenderer.selectedObjectIndices())
+            }
         }
         requestRender()
     }
@@ -283,6 +295,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     }
 
     fun selectedObjectCount(): Int = selectedObjectIndices.size
+
+    fun selectedObjectIndices(): List<Int> = selectedObjectIndices.toList()
 
     fun toggleObjectSelection(index: Int) {
         if (index !in objects.indices) return
