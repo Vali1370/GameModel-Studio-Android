@@ -345,6 +345,9 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                 selected.x += dx * 0.008f
                 selected.y -= dy * 0.008f
             }
+            "جابجایی X" -> if (selected != null) selected.x += dx * 0.008f
+            "جابجایی Y" -> if (selected != null) selected.y -= dy * 0.008f
+            "جابجایی Z" -> if (selected != null) selected.z += (dx - dy) * 0.006f
             "چرخش" -> if (selected != null) {
                 selected.rotationY += dx * 0.7f
                 selected.rotationX += dy * 0.7f
@@ -431,6 +434,9 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, item.vertexCount)
         }
         drawSelectionOverlay(projectionView, position, color, matrix)
+        if (activeTool.startsWith("جابجایی")) {
+            drawTransformGizmo(position, color, matrix)
+        }
         GLES20.glDisableVertexAttribArray(position)
         GLES20.glDisableVertexAttribArray(color)
     }
@@ -487,6 +493,41 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             "Face" -> GLES20.glDrawArrays(GLES20.GL_LINE_LOOP, 0, points.size)
         }
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uPointSize"), 1f)
+    }
+
+    private fun drawTransformGizmo(position: Int, color: Int, matrix: Int) {
+        val item = objects.getOrNull(selectedIndex) ?: return
+        val data = floatArrayOf(
+            0f,0f,0f, 1f,0.18f,0.16f,  1.15f,0f,0f, 1f,0.18f,0.16f,
+            0f,0f,0f, 0.20f,1f,0.34f,  0f,1.15f,0f, 0.20f,1f,0.34f,
+            0f,0f,0f, 0.22f,0.55f,1f,  0f,0f,1.15f, 0.22f,0.55f,1f
+        )
+        val buffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder())
+            .asFloatBuffer().apply { put(data); position(0) }
+        Matrix.setIdentityM(model, 0)
+        Matrix.translateM(model, 0, item.x, item.y, item.z)
+        val gizmoMvp = FloatArray(16)
+        Matrix.multiplyMM(gizmoMvp, 0, projection, 0, view, 0)
+        val rotation = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+        Matrix.rotateM(rotation, 0, angleY, 0f, 1f, 0f)
+        Matrix.rotateM(rotation, 0, angleX, 1f, 0f, 0f)
+        val cameraView = FloatArray(16)
+        Matrix.multiplyMM(cameraView, 0, view, 0, rotation, 0)
+        val pv = FloatArray(16)
+        Matrix.multiplyMM(pv, 0, projection, 0, cameraView, 0)
+        Matrix.multiplyMM(gizmoMvp, 0, pv, 0, model, 0)
+
+        buffer.position(0)
+        GLES20.glEnableVertexAttribArray(position)
+        GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 24, buffer)
+        buffer.position(3)
+        GLES20.glEnableVertexAttribArray(color)
+        GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 24, buffer)
+        GLES20.glUniformMatrix4fv(matrix, 1, false, gizmoMvp, 0)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glLineWidth(3f)
+        GLES20.glDrawArrays(GLES20.GL_LINES, 0, 6)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
     }
 
     private fun compileShader(type: Int, source: String): Int {
