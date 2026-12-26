@@ -29,7 +29,8 @@ object MeshOperations {
             MeshFace(firstFaceId + index, listOf(face.vertexIds[index], face.vertexIds[next], topIds[next], topIds[index]))
         }
         val topFace = MeshFace(firstFaceId + face.vertexIds.size, topIds)
-        return MeshData(mesh.vertices + addedVertices, mesh.faces + sideFaces + topFace)
+        val remainingFaces = mesh.faces.filterNot { it.id == faceId }
+        return MeshData(mesh.vertices + addedVertices, remainingFaces + sideFaces + topFace)
     }
 
     fun insetFace(mesh: MeshData, faceId: Int, amount: Float): MeshData {
