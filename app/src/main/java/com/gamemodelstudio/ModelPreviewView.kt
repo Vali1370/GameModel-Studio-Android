@@ -352,6 +352,9 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                 selected.rotationY += dx * 0.7f
                 selected.rotationX += dy * 0.7f
             }
+            "چرخش X" -> if (selected != null) selected.rotationX += dy * 0.7f
+            "چرخش Y" -> if (selected != null) selected.rotationY += dx * 0.7f
+            "چرخش Z" -> if (selected != null) selected.rotationZ += dx * 0.7f
             "مقیاس" -> if (selected != null) {
                 selected.scale = (selected.scale + (dx - dy) * 0.003f).coerceIn(0.15f, 4f)
             }
@@ -436,6 +439,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         drawSelectionOverlay(projectionView, position, color, matrix)
         if (activeTool.startsWith("جابجایی")) {
             drawTransformGizmo(position, color, matrix)
+        } else if (activeTool.startsWith("چرخش")) {
+            drawRotationGizmo(position, color, matrix)
         }
         GLES20.glDisableVertexAttribArray(position)
         GLES20.glDisableVertexAttribArray(color)
@@ -527,6 +532,58 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         GLES20.glLineWidth(3f)
         GLES20.glDrawArrays(GLES20.GL_LINES, 0, 6)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+    }
+
+    private fun drawRotationGizmo(position: Int, color: Int, matrix: Int) {
+        val item = objects.getOrNull(selectedIndex) ?: return
+        val cameraRotation = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+        Matrix.rotateM(cameraRotation, 0, angleY, 0f, 1f, 0f)
+        Matrix.rotateM(cameraRotation, 0, angleX, 1f, 0f, 0f)
+        val cameraView = FloatArray(16)
+        Matrix.multiplyMM(cameraView, 0, view, 0, cameraRotation, 0)
+        val pv = FloatArray(16)
+        Matrix.multiplyMM(pv, 0, projection, 0, cameraView, 0)
+        val modelMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+        Matrix.translateM(modelMatrix, 0, item.x, item.y, item.z)
+        val ringMvp = FloatArray(16)
+        Matrix.multiplyMM(ringMvp, 0, pv, 0, modelMatrix, 0)
+
+        val segments = 64
+        val radius = 1.32f
+        val rings = listOf(
+            Triple(0, floatArrayOf(1f, 0.22f, 0.18f), "X"),
+            Triple(1, floatArrayOf(0.20f, 1f, 0.34f), "Y"),
+            Triple(2, floatArrayOf(0.22f, 0.55f, 1f), "Z")
+        )
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glLineWidth(3f)
+        rings.forEach { (axis, tint, _) ->
+            val data = FloatArray(segments * 6)
+            for (i in 0 until segments) {
+                val angle = (2.0 * Math.PI * i / segments)
+                val c = (kotlin.math.cos(angle) * radius).toFloat()
+                val s = (kotlin.math.sin(angle) * radius).toFloat()
+                val offset = i * 6
+                when (axis) {
+                    0 -> { data[offset] = 0f; data[offset + 1] = c; data[offset + 2] = s }
+                    1 -> { data[offset] = c; data[offset + 1] = 0f; data[offset + 2] = s }
+                    else -> { data[offset] = c; data[offset + 1] = s; data[offset + 2] = 0f }
+                }
+                data[offset + 3] = tint[0]
+                data[offset + 4] = tint[1]
+                data[offset + 5] = tint[2]
+            }
+            val buffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder())
+                .asFloatBuffer().apply { put(data); position(0) }
+            GLES20.glEnableVertexAttribArray(position)
+            GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 24, buffer)
+            buffer.position(3)
+            GLES20.glEnableVertexAttribArray(color)
+            GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 24, buffer)
+            GLES20.glUniformMatrix4fv(matrix, 1, false, ringMvp, 0)
+            GLES20.glDrawArrays(GLES20.GL_LINE_LOOP, 0, segments)
+        }
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
     }
 
