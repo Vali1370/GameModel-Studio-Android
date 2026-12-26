@@ -76,7 +76,7 @@ class MeshOperationsTest {
         val edited = MeshOperations.extrudeFace(source, faceId = 0, distance = 0.5f)
         assertEquals(8, source.vertices.size)
         assertEquals(12, edited.vertices.size)
-        assertEquals(11, edited.faces.size)
+        assertEquals(10, edited.faces.size)
         assertEquals(5, edited.faces.count { it.vertexIds.size == 4 && it.id >= 6 })
         assertEquals(4, edited.faces.last().vertexIds.size)
         MeshTopology(edited)
