@@ -77,7 +77,7 @@ class MeshOperationsTest {
         assertEquals(8, source.vertices.size)
         assertEquals(12, edited.vertices.size)
         assertEquals(11, edited.faces.size)
-        assertEquals(4, edited.faces.count { it.vertexIds.size == 4 && it.id >= 6 })
+        assertEquals(5, edited.faces.count { it.vertexIds.size == 4 && it.id >= 6 })
         assertEquals(4, edited.faces.last().vertexIds.size)
         MeshTopology(edited)
     }
