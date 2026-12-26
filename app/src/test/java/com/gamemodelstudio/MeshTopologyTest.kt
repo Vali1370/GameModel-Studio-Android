@@ -118,6 +118,24 @@ class MeshOperationsTest {
         assertEquals(0, MeshTopology(edited).edges.size)
     }
 
+    @Test fun deletingVerticesRemovesIncidentFacesAndPrunesUnusedVertices() {
+        val source = MeshPrimitiveFactory.create("Cube")
+        val selected = setOf(0, 1)
+        val edited = MeshOperations.deleteVertices(source, selected)
+        assert(edited.vertices.none { it.id in selected })
+        assert(edited.faces.all { face -> face.vertexIds.none { it in selected } })
+        assert(edited.vertices.map { it.id }.toSet() == edited.faces.flatMap { it.vertexIds }.toSet())
+        assert(edited.faces.size < source.faces.size)
+        MeshTopology(edited)
+    }
+
+    @Test fun deletingLastVertexSelectionIsRejectedWhenEmpty() {
+        val source = MeshPrimitiveFactory.create("Cube")
+        assertThrows(IllegalArgumentException::class.java) {
+            MeshOperations.deleteVertices(source, emptySet())
+        }
+    }
+
     @Test fun mergeVerticesKeepsStableSurvivorAndValidFaces() {
         val source = MeshPrimitiveFactory.create("Cube")
         val edited = MeshOperations.mergeVertices(source, setOf(0, 1))
