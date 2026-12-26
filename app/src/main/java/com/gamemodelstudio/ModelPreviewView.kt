@@ -24,6 +24,7 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     private var downX = 0f
     private var downY = 0f
     var onElementPicked: ((String) -> Unit)? = null
+    var onSelectionCountChanged: ((Int) -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
@@ -88,7 +89,11 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
                         val py = event.y
                         queueEvent {
                             val picked = sceneRenderer.pickElement(px, py, width.toFloat(), height.toFloat())
-                            post { onElementPicked?.invoke(picked) }
+                            val count = sceneRenderer.selectedObjectCount()
+                            post {
+                                onElementPicked?.invoke(picked)
+                                onSelectionCountChanged?.invoke(count)
+                            }
                         }
                     }
                     true
@@ -114,7 +119,25 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     }
 
     fun selectObject(index: Int) {
-        queueEvent { sceneRenderer.selectObject(index) }
+        queueEvent {
+            sceneRenderer.selectObject(index)
+            post { onSelectionCountChanged?.invoke(sceneRenderer.selectedObjectCount()) }
+        }
+    }
+
+    fun setMultiSelectEnabled(enabled: Boolean) {
+        queueEvent {
+            sceneRenderer.setMultiSelectEnabled(enabled)
+            post { onSelectionCountChanged?.invoke(sceneRenderer.selectedObjectCount()) }
+        }
+    }
+
+    fun toggleObjectSelection(index: Int) {
+        queueEvent {
+            sceneRenderer.toggleObjectSelection(index)
+            post { onSelectionCountChanged?.invoke(sceneRenderer.selectedObjectCount()) }
+        }
+        requestRender()
     }
 
     fun setSelectionMode(mode: String) {
@@ -173,6 +196,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     private var cameraPanY = 0f
     private val objects = mutableListOf<SceneObject>()
     private var selectedIndex = 0
+    private val selectedObjectIndices = linkedSetOf<Int>()
+    private var multiSelectEnabled = false
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
     private val model = FloatArray(16)
@@ -250,6 +275,30 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         clearElementSelection()
     }
 
+    fun setMultiSelectEnabled(enabled: Boolean) {
+        endTransform()
+        multiSelectEnabled = enabled
+        selectedObjectIndices.clear()
+        if (selectedIndex in objects.indices) selectedObjectIndices.add(selectedIndex)
+    }
+
+    fun selectedObjectCount(): Int = selectedObjectIndices.size
+
+    fun toggleObjectSelection(index: Int) {
+        if (index !in objects.indices) return
+        if (!multiSelectEnabled) {
+            selectObject(index)
+            return
+        }
+        if (index in selectedObjectIndices) {
+            if (selectedObjectIndices.size > 1) selectedObjectIndices.remove(index)
+        } else {
+            selectedObjectIndices.add(index)
+        }
+        selectedIndex = index
+        clearElementSelection()
+    }
+
     private fun clearElementSelection() {
         selectedElementMode = "Object"
         selectedVertexId = null
@@ -260,6 +309,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     fun selectObject(index: Int) {
         if (index in objects.indices) {
             selectedIndex = index
+            selectedObjectIndices.clear()
+            selectedObjectIndices.add(index)
             clearElementSelection()
         }
     }
@@ -275,6 +326,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             x = ((index % 3) - 1) * 1.15f,
             z = -((index / 3) * 1.15f)))
         selectedIndex = objects.lastIndex
+        selectedObjectIndices.clear()
+        selectedObjectIndices.add(selectedIndex)
         clearElementSelection()
     }
 
@@ -398,7 +451,13 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         }
 
         if (objectHit >= 0) {
-            selectedIndex = objectHit
+            if (selectionMode == "Object" && multiSelectEnabled) {
+                toggleObjectSelection(objectHit)
+            } else {
+                selectedIndex = objectHit
+                selectedObjectIndices.clear()
+                selectedObjectIndices.add(objectHit)
+            }
             selectedElementMode = selectionMode
             selectedVertexId = if (selectionMode == "Vertex") vertexHit else null
             selectedEdge = if (selectionMode == "Edge") edgeHit else null
@@ -434,7 +493,10 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     }
 
     fun drag(dx: Float, dy: Float) {
+        val targets = (if (multiSelectEnabled) selectedObjectIndices else setOf(selectedIndex))
+            .mapNotNull { objects.getOrNull(it) }
         val selected = objects.getOrNull(selectedIndex)
+        targets.forEach { item ->
         when (activeTool) {
             "جابجایی" -> if (selected != null) {
                 selected.x += dx * 0.008f
@@ -460,9 +522,13 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             "مقیاس Y" -> if (selected != null) selected.scaleY = (selected.scaleY - dy * 0.006f).coerceIn(0.1f, 5f)
             "مقیاس Z" -> if (selected != null) selected.scaleZ = (selected.scaleZ + (dx - dy) * 0.004f).coerceIn(0.1f, 5f)
             else -> {
-                angleY += dx * 0.45f
-                angleX = (angleX + dy * 0.45f).coerceIn(-85f, 85f)
+                // Camera orbit is handled once, outside the selected-object loop.
             }
+        }
+        }
+        if (!isTransformTool()) {
+            angleY += dx * 0.45f
+            angleX = (angleX + dy * 0.45f).coerceIn(-85f, 85f)
         }
     }
 
