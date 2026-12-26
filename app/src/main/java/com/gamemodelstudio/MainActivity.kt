@@ -43,6 +43,7 @@ fun GameModelStudioApp() {
     var pickedElement by remember { mutableStateOf("هنوز عنصری انتخاب نشده است") }
     var meshOperationStatus by remember { mutableStateOf("یک رأس، یال یا وجه را انتخاب کنید.") }
     var multiSelectEnabled by remember { mutableStateOf(false) }
+    var multiElementSelectEnabled by remember { mutableStateOf(false) }
     var selectedObjectCount by remember { mutableIntStateOf(1) }
     var selectedObjectIndices by remember { mutableStateOf(setOf(0)) }
 
@@ -83,6 +84,7 @@ fun GameModelStudioApp() {
                                 view.onSelectedObjectsChanged = { selectedObjectIndices = it.toSet() }
                                 view.setSelectionMode(selectionMode)
                                 view.setMultiSelectEnabled(multiSelectEnabled)
+                                view.setMultiElementSelectEnabled(multiElementSelectEnabled)
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(270.dp)
@@ -164,6 +166,17 @@ fun GameModelStudioApp() {
                                 Spacer(Modifier.width(8.dp))
                                 Text("$selectedObjectCount شیء انتخاب‌شده", color = Accent, fontSize = 11.sp)
                             }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                FilterChip(
+                                    selected = multiElementSelectEnabled,
+                                    onClick = {
+                                        multiElementSelectEnabled = !multiElementSelectEnabled
+                                        previewView[0]?.setMultiElementSelectEnabled(multiElementSelectEnabled)
+                                        meshOperationStatus = if (multiElementSelectEnabled) "انتخاب چندگانه عناصر فعال شد" else "انتخاب تکی عناصر فعال شد"
+                                    },
+                                    label = { Text("انتخاب چندگانه رأس/یال/وجه") }
+                                )
+                            }
                             Text("انتخاب فعلی: $pickedElement", color = Accent, fontSize = 12.sp)
                             Text(
                                 if (multiSelectEnabled) "در حالت انتخاب چندگانه، روی اشیای صحنه ضربه بزنید تا به مجموعه اضافه یا از آن حذف شوند؛ ابزارهای تبدیل روی همه اعمال می‌شوند."
@@ -199,6 +212,16 @@ fun GameModelStudioApp() {
                                 ) { Text("Merge رأس با همسایه") }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = { previewView[0]?.mergeSelectedVertices() },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Merge رأس‌های انتخابی") }
+                                OutlinedButton(
+                                    onClick = { previewView[0]?.deleteSelectedFaces() },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("حذف وجه‌های انتخابی") }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OutlinedButton(onClick = { previewView[0]?.undoGeometry() }, modifier = Modifier.weight(1f)) {
                                     Text("↶ بازگشت هندسه")
                                 }
@@ -207,7 +230,7 @@ fun GameModelStudioApp() {
                                 }
                             }
                             Text(
-                                "برای Extrude و Inset ابتدا حالت «وجه» را انتخاب کنید؛ برای Bevel حالت «یال» و برای Merge حالت «رأس» را فعال کنید. Merge رأس انتخاب‌شده را با نزدیک‌ترین رأس متصل ادغام می‌کند.",
+                                "برای انتخاب چندگانه، گزینه مربوطه را روشن و چند رأس/یال/وجه را لمس کنید. Merge چند رأس به حداقل دو رأس متصل نیاز دارد؛ حذف وجه‌ها رأس‌های بدون استفاده را نیز پاک می‌کند.",
                                 color = Color.LightGray,
                                 fontSize = 11.sp
                             )
