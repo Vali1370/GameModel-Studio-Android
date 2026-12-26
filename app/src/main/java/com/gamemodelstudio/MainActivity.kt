@@ -173,6 +173,46 @@ fun GameModelStudioApp() {
                     }
                 }
                 item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("ویرایش مستقیم هندسه", color = Color.White)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = { previewView[0]?.extrudeSelectedFace() },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Extrude وجه") }
+                                OutlinedButton(
+                                    onClick = { previewView[0]?.insetSelectedFace() },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Inset وجه") }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = { previewView[0]?.bevelSelectedEdge() },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Bevel یال") }
+                                OutlinedButton(
+                                    onClick = { previewView[0]?.mergeSelectedVertexWithNearest() },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Merge رأس با همسایه") }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(onClick = { previewView[0]?.undoGeometry() }, modifier = Modifier.weight(1f)) {
+                                    Text("↶ بازگشت هندسه")
+                                }
+                                OutlinedButton(onClick = { previewView[0]?.redoGeometry() }, modifier = Modifier.weight(1f)) {
+                                    Text("↷ تکرار هندسه")
+                                }
+                            }
+                            Text(
+                                "برای Extrude و Inset ابتدا حالت «وجه» را انتخاب کنید؛ برای Bevel حالت «یال» و برای Merge حالت «رأس» را فعال کنید. Merge رأس انتخاب‌شده را با نزدیک‌ترین رأس متصل ادغام می‌کند.",
+                                color = Color.LightGray,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
+                item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("ابزارهای سریع", color = Color.White, modifier = Modifier.weight(1f))
                         Text("$objectCount شیء", color = Accent, fontSize = 12.sp)
