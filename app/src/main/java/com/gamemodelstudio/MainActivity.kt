@@ -41,6 +41,8 @@ fun GameModelStudioApp() {
     var selectedIndex by remember { mutableIntStateOf(0) }
     var selectionMode by remember { mutableStateOf("Object") }
     var pickedElement by remember { mutableStateOf("هنوز عنصری انتخاب نشده است") }
+    var multiSelectEnabled by remember { mutableStateOf(false) }
+    var selectedObjectCount by remember { mutableIntStateOf(1) }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = StudioBg, surface = Panel)) {
         Scaffold(
@@ -74,7 +76,9 @@ fun GameModelStudioApp() {
                             ModelPreviewView(context).also { view ->
                                 previewView[0] = view
                                 view.onElementPicked = { pickedElement = it }
+                                view.onSelectionCountChanged = { selectedObjectCount = it }
                                 view.setSelectionMode(selectionMode)
+                                view.setMultiSelectEnabled(multiSelectEnabled)
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(270.dp)
@@ -143,8 +147,26 @@ fun GameModelStudioApp() {
                                     )
                                 }
                             }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                FilterChip(
+                                    selected = multiSelectEnabled,
+                                    onClick = {
+                                        multiSelectEnabled = !multiSelectEnabled
+                                        previewView[0]?.setMultiSelectEnabled(multiSelectEnabled)
+                                        pickedElement = if (multiSelectEnabled) "انتخاب چندگانه فعال شد" else "انتخاب تکی فعال شد"
+                                    },
+                                    label = { Text("انتخاب چندگانه") }
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("$selectedObjectCount شیء انتخاب‌شده", color = Accent, fontSize = 11.sp)
+                            }
                             Text("انتخاب فعلی: $pickedElement", color = Accent, fontSize = 12.sp)
-                            Text("برای انتخاب، یک بار روی مدل ضربه بزنید؛ برای چرخش دوربین انگشت را بکشید.", color = Color.LightGray, fontSize = 11.sp)
+                            Text(
+                                if (multiSelectEnabled) "در حالت انتخاب چندگانه، روی اشیای صحنه ضربه بزنید تا به مجموعه اضافه یا از آن حذف شوند؛ ابزارهای تبدیل روی همه اعمال می‌شوند."
+                                else "برای انتخاب، یک بار روی مدل ضربه بزنید؛ برای چرخش دوربین انگشت را بکشید.",
+                                color = Color.LightGray,
+                                fontSize = 11.sp
+                            )
                         }
                     }
                 }
@@ -200,12 +222,20 @@ fun GameModelStudioApp() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     FilterChip(
                                         selected = selectedIndex == index,
-                                        onClick = { selectedIndex = index; selectedObject = name; previewView[0]?.selectObject(index) },
+                                        onClick = {
+                                            selectedIndex = index
+                                            selectedObject = name
+                                            if (multiSelectEnabled) previewView[0]?.toggleObjectSelection(index)
+                                            else previewView[0]?.selectObject(index)
+                                        },
                                         label = { Text("${index + 1}. $name") }
                                     )
                                 }
                             }
                             Text("شیء فعال: ${selectedIndex + 1} - $selectedObject", color = Accent, fontSize = 12.sp)
+                            if (multiSelectEnabled) {
+                                Text("تبدیل گروهی حول مبدأ هر شیء انجام می‌شود؛ برای تغییر مجموعه، انتخاب چندگانه را روشن نگه دارید.", color = Color.LightGray, fontSize = 11.sp)
+                            }
                         }
                     }
                 }
