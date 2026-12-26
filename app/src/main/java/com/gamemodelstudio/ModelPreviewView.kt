@@ -172,6 +172,11 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     }
 
 
+    private var selectedElementMode = "Object"
+    private var selectedVertexId: Int? = null
+    private var selectedEdge: MeshEdge? = null
+    private var selectedFaceId: Int? = null
+
     fun pickElement(screenX: Float, screenY: Float, width: Float, height: Float): String {
         if (width <= 0f || height <= 0f || objects.isEmpty()) return "No element"
         updateCamera()
@@ -184,10 +189,13 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         Matrix.multiplyMM(pv, 0, projection, 0, viewRotation, 0)
         val nx = 2f * screenX / width - 1f
         val ny = 1f - 2f * screenY / height
-        var best = 22f * 22f
+        var bestScreenDistance = 22f * 22f
         var bestRayDistance = Float.POSITIVE_INFINITY
         var result = "No element"
         var objectHit = -1
+        var vertexHit: Int? = null
+        var edgeHit: MeshEdge? = null
+        var faceHit: Int? = null
 
         objects.forEachIndexed { objectIndex, item ->
             val modelMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
@@ -196,12 +204,12 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             Matrix.rotateM(modelMatrix, 0, item.rotationX, 1f, 0f, 0f)
             Matrix.rotateM(modelMatrix, 0, item.rotationZ, 0f, 0f, 1f)
             Matrix.scaleM(modelMatrix, 0, item.scale, item.scale, item.scale)
-            val mvp = FloatArray(16)
-            Matrix.multiplyMM(mvp, 0, pv, 0, modelMatrix, 0)
+            val objectMvp = FloatArray(16)
+            Matrix.multiplyMM(objectMvp, 0, pv, 0, modelMatrix, 0)
 
             fun screenPoint(p: MeshVec3): FloatArray? {
                 val clip = FloatArray(4)
-                Matrix.multiplyMV(clip, 0, mvp, 0, floatArrayOf(p.x, p.y, p.z, 1f), 0)
+                Matrix.multiplyMV(clip, 0, objectMvp, 0, floatArrayOf(p.x, p.y, p.z, 1f), 0)
                 if (clip[3] <= 0.0001f) return null
                 val x = clip[0] / clip[3]
                 val y = clip[1] / clip[3]
@@ -210,22 +218,25 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             }
 
             if (selectionMode == "Vertex") {
-                item.editableMesh.vertices.forEach { vertex ->
-                    val p = screenPoint(vertex.position) ?: return@forEach
+                item.editableMesh.vertices.forEach vertexLoop@{ vertex ->
+                    val p = screenPoint(vertex.position) ?: return@vertexLoop
                     val dx = p[0] - screenX
                     val dy = p[1] - screenY
                     val distance = dx * dx + dy * dy
-                    if (distance < best && p[2] in -1f..1f) {
-                        best = distance
-                        result = "Vertex " + vertex.id + " · " + item.name
+                    if (distance < bestScreenDistance && p[2] in -1f..1f) {
+                        bestScreenDistance = distance
+                        result = "Vertex ${vertex.id} · ${item.name}"
                         objectHit = objectIndex
+                        vertexHit = vertex.id
+                        edgeHit = null
+                        faceHit = null
                     }
                 }
             } else if (selectionMode == "Edge") {
                 val byId = item.editableMesh.vertices.associateBy { it.id }
-                MeshTopology(item.editableMesh).edges.forEach { edge ->
-                    val a = screenPoint(byId.getValue(edge.firstVertexId).position) ?: return@forEach
-                    val b = screenPoint(byId.getValue(edge.secondVertexId).position) ?: return@forEach
+                MeshTopology(item.editableMesh).edges.forEach edgeLoop@{ edge ->
+                    val a = screenPoint(byId.getValue(edge.firstVertexId).position) ?: return@edgeLoop
+                    val b = screenPoint(byId.getValue(edge.secondVertexId).position) ?: return@edgeLoop
                     val vx = b[0] - a[0]
                     val vy = b[1] - a[1]
                     val len = vx * vx + vy * vy
@@ -233,15 +244,18 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                     val dx = screenX - (a[0] + t * vx)
                     val dy = screenY - (a[1] + t * vy)
                     val distance = dx * dx + dy * dy
-                    if (distance < best && a[2] in -1f..1f && b[2] in -1f..1f) {
-                        best = distance
-                        result = "Edge " + edge.firstVertexId + "–" + edge.secondVertexId + " · " + item.name
+                    if (distance < bestScreenDistance && a[2] in -1f..1f && b[2] in -1f..1f) {
+                        bestScreenDistance = distance
+                        result = "Edge ${edge.firstVertexId}–${edge.secondVertexId} · ${item.name}"
                         objectHit = objectIndex
+                        vertexHit = null
+                        edgeHit = edge
+                        faceHit = null
                     }
                 }
             } else {
                 val inverse = FloatArray(16)
-                if (Matrix.invertM(inverse, 0, mvp, 0)) {
+                if (Matrix.invertM(inverse, 0, objectMvp, 0)) {
                     fun unproject(z: Float): FloatArray {
                         val out = FloatArray(4)
                         Matrix.multiplyMV(out, 0, inverse, 0, floatArrayOf(nx, ny, z, 1f), 0)
@@ -252,7 +266,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                     val far = unproject(1f)
                     val direction = floatArrayOf(far[0]-near[0], far[1]-near[1], far[2]-near[2])
                     var nearest = Float.POSITIVE_INFINITY
-                    var faceHit = -1
+                    var nearestFace: Int? = null
                     val byId = item.editableMesh.vertices.associateBy { it.id }
                     item.editableMesh.faces.forEach { face ->
                         val points = face.vertexIds.map { byId.getValue(it).position }
@@ -260,19 +274,29 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                             val t = rayTriangle(near, direction, points[0], points[i], points[i+1])
                             if (t != null && t < nearest) {
                                 nearest = t
-                                faceHit = face.id
+                                nearestFace = face.id
                             }
                         }
                     }
-                    if (faceHit >= 0 && nearest < bestRayDistance) {
+                    if (nearestFace != null && nearest < bestRayDistance) {
                         bestRayDistance = nearest
-                        result = if (selectionMode == "Face") "Face " + faceHit + " · " + item.name else item.name
+                        result = if (selectionMode == "Face") "Face ${nearestFace} · ${item.name}" else item.name
                         objectHit = objectIndex
+                        vertexHit = null
+                        edgeHit = null
+                        faceHit = nearestFace
                     }
                 }
             }
         }
-        if (objectHit >= 0) selectedIndex = objectHit
+
+        if (objectHit >= 0) {
+            selectedIndex = objectHit
+            selectedElementMode = selectionMode
+            selectedVertexId = if (selectionMode == "Vertex") vertexHit else null
+            selectedEdge = if (selectionMode == "Edge") edgeHit else null
+            selectedFaceId = if (selectionMode == "Face") faceHit else null
+        }
         return result
     }
 
@@ -331,8 +355,10 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             attribute vec3 aColor;
             uniform mat4 uMvp;
             varying vec3 vColor;
+            uniform float uPointSize;
             void main() {
                 gl_Position = uMvp * vec4(aPosition, 1.0);
+                gl_PointSize = uPointSize;
                 vColor = aColor;
             }
         """.trimIndent()
@@ -392,8 +418,63 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             GLES20.glUniformMatrix4fv(matrix, 1, false, mvp, 0)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, item.vertexCount)
         }
+        drawSelectionOverlay(projectionView, position, color, matrix)
         GLES20.glDisableVertexAttribArray(position)
         GLES20.glDisableVertexAttribArray(color)
+    }
+
+    private fun drawSelectionOverlay(projectionView: FloatArray, position: Int, color: Int, matrix: Int) {
+        val item = objects.getOrNull(selectedIndex) ?: return
+        val mesh = item.editableMesh
+        val byId = mesh.vertices.associateBy { it.id }
+        val points = when (selectedElementMode) {
+            "Vertex" -> selectedVertexId?.let { id -> byId[id]?.position?.let { listOf(it) } }
+            "Edge" -> selectedEdge?.let { edge ->
+                listOf(byId.getValue(edge.firstVertexId).position, byId.getValue(edge.secondVertexId).position)
+            }
+            "Face" -> selectedFaceId?.let { id ->
+                mesh.faces.firstOrNull { it.id == id }?.vertexIds?.map { byId.getValue(it).position }
+            }
+            else -> null
+        } ?: return
+        if (points.isEmpty()) return
+
+        val data = FloatArray(points.size * 6)
+        points.forEachIndexed { index, point ->
+            val offset = index * 6
+            data[offset] = point.x
+            data[offset + 1] = point.y
+            data[offset + 2] = point.z
+            data[offset + 3] = 1f
+            data[offset + 4] = 0.58f
+            data[offset + 5] = 0.12f
+        }
+        val buffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder())
+            .asFloatBuffer().apply { put(data); position(0) }
+
+        Matrix.setIdentityM(model, 0)
+        Matrix.translateM(model, 0, item.x, item.y, item.z)
+        Matrix.rotateM(model, 0, item.rotationY, 0f, 1f, 0f)
+        Matrix.rotateM(model, 0, item.rotationX, 1f, 0f, 0f)
+        Matrix.rotateM(model, 0, item.rotationZ, 0f, 0f, 1f)
+        Matrix.scaleM(model, 0, item.scale, item.scale, item.scale)
+        val overlayMvp = FloatArray(16)
+        Matrix.multiplyMM(overlayMvp, 0, projectionView, 0, model, 0)
+
+        buffer.position(0)
+        GLES20.glEnableVertexAttribArray(position)
+        GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 24, buffer)
+        buffer.position(3)
+        GLES20.glEnableVertexAttribArray(color)
+        GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 24, buffer)
+        GLES20.glUniformMatrix4fv(matrix, 1, false, overlayMvp, 0)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uPointSize"), 18f)
+        when (selectedElementMode) {
+            "Vertex" -> GLES20.glDrawArrays(GLES20.GL_POINTS, 0, 1)
+            "Edge" -> GLES20.glDrawArrays(GLES20.GL_LINES, 0, 2)
+            "Face" -> GLES20.glDrawArrays(GLES20.GL_LINE_LOOP, 0, points.size)
+        }
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uPointSize"), 1f)
     }
 
     private fun compileShader(type: Int, source: String): Int {
