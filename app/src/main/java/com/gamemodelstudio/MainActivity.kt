@@ -83,6 +83,31 @@ fun GameModelStudioApp() {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("نماهای آماده دوربین", color = Color.White)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Isometric", "Front", "Back", "Left", "Right", "Top").forEach { preset ->
+                                    OutlinedButton(
+                                        onClick = { previewView[0]?.setCameraPreset(preset) },
+                                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(when (preset) {
+                                            "Isometric" -> "سه‌رخ"
+                                            "Front" -> "جلو"
+                                            "Back" -> "پشت"
+                                            "Left" -> "چپ"
+                                            "Right" -> "راست"
+                                            else -> "بالا"
+                                        }, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                            Text("شبکه کف و محورهای X قرمز، Y سبز و Z آبی در نمای سه‌بعدی فعال هستند.", color = Color.LightGray, fontSize = 11.sp)
+                        }
+                    }
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("تاریخچه تغییر شکل", color = Color.White)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { previewView[0]?.undoTransform() }, modifier = Modifier.weight(1f)) {
