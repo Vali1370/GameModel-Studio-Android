@@ -22,7 +22,8 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 - [x] Screen-space vertex and edge picking with ray-cast face picking
 - [x] Visible vertex marker, selected edge line and selected face outline overlays
 - [x] Multi-select objects from the scene list or viewport, with group move/rotate/scale and transform undo/redo
-- [ ] Extrude, inset, bevel, merge
+- [ ] Connect mesh operations to editor controls and viewport refresh
+- [x] Core non-destructive mesh algorithms: face extrude, face inset, manifold edge bevel and vertex merge (unit tests added)
 - [x] Undo / redo history for object move, rotation and scale gestures (50-step limit; mesh edits and scene structure excluded)
 
 ## Phase 3 — Game asset pipeline
