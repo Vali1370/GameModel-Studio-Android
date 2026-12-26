@@ -130,6 +130,11 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         queueEvent { sceneRenderer.redoTransform() }
         requestRender()
     }
+
+    fun setCameraPreset(preset: String) {
+        queueEvent { sceneRenderer.setCameraPreset(preset) }
+        requestRender()
+    }
 }
 
 private data class SceneObject(
@@ -178,6 +183,20 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     fun setTool(tool: String) {
         endTransform()
         activeTool = tool
+    }
+
+    fun setCameraPreset(preset: String) {
+        cameraPanX = 0f
+        cameraPanY = 0f
+        cameraDistance = 7f
+        when (preset) {
+            "Front" -> { angleX = 0f; angleY = 0f }
+            "Back" -> { angleX = 0f; angleY = 180f }
+            "Left" -> { angleX = 0f; angleY = -90f }
+            "Right" -> { angleX = 0f; angleY = 90f }
+            "Top" -> { angleX = 89f; angleY = 0f }
+            else -> { angleX = 22f; angleY = -28f }
+        }
     }
 
     private fun isTransformTool(): Boolean =
@@ -500,6 +519,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         val projectionView = FloatArray(16)
         Matrix.multiplyMM(projectionView, 0, projection, 0, vp, 0)
 
+        drawGroundGrid(projectionView, position, color, matrix)
         objects.forEach { item ->
             Matrix.setIdentityM(model, 0)
             Matrix.translateM(model, 0, item.x, item.y, item.z)
@@ -518,6 +538,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             GLES20.glUniformMatrix4fv(matrix, 1, false, mvp, 0)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, item.vertexCount)
         }
+        drawWorldAxes(projectionView, position, color, matrix)
         drawSelectionOverlay(projectionView, position, color, matrix)
         if (activeTool.startsWith("جابجایی")) {
             drawTransformGizmo(position, color, matrix)
@@ -528,6 +549,62 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         }
         GLES20.glDisableVertexAttribArray(position)
         GLES20.glDisableVertexAttribArray(color)
+    }
+
+    private fun drawGroundGrid(projectionView: FloatArray, position: Int, color: Int, matrix: Int) {
+        val values = ArrayList<Float>(21 * 2 * 2 * 6)
+        val floorY = -1.025f
+        for (i in -10..10) {
+            if (i == 0) continue
+            val shade = if (i % 5 == 0) 0.34f else 0.19f
+            val tint = floatArrayOf(shade, shade * 1.18f, shade * 1.35f)
+            fun vertex(x: Float, z: Float) {
+                values.add(x); values.add(floorY); values.add(z)
+                values.add(tint[0]); values.add(tint[1]); values.add(tint[2])
+            }
+            vertex(-10f, i.toFloat()); vertex(10f, i.toFloat())
+            vertex(i.toFloat(), -10f); vertex(i.toFloat(), 10f)
+        }
+        drawLineVertices(values, projectionView, position, color, matrix, 1f)
+    }
+
+    private fun drawWorldAxes(projectionView: FloatArray, position: Int, color: Int, matrix: Int) {
+        val values = arrayListOf<Float>()
+        fun line(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, r: Float, g: Float, b: Float) {
+            repeat(2) { index ->
+                values.add(if (index == 0) ax else bx)
+                values.add(if (index == 0) ay else by)
+                values.add(if (index == 0) az else bz)
+                values.add(r); values.add(g); values.add(b)
+            }
+        }
+        line(-10f, 0f, 0f, 10f, 0f, 0f, 1f, 0.22f, 0.18f)
+        line(0f, -1.1f, 0f, 0f, 5f, 0f, 0.20f, 1f, 0.34f)
+        line(0f, 0f, -10f, 0f, 0f, 10f, 0.22f, 0.55f, 1f)
+        drawLineVertices(values, projectionView, position, color, matrix, 2.5f)
+    }
+
+    private fun drawLineVertices(
+        values: List<Float>,
+        projectionView: FloatArray,
+        position: Int,
+        color: Int,
+        matrix: Int,
+        lineWidth: Float
+    ) {
+        if (values.isEmpty()) return
+        val data = FloatArray(values.size) { values[it] }
+        val buffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder())
+            .asFloatBuffer().apply { put(data); position(0) }
+        GLES20.glEnableVertexAttribArray(position)
+        GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 24, buffer)
+        buffer.position(3)
+        GLES20.glEnableVertexAttribArray(color)
+        GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 24, buffer)
+        GLES20.glUniformMatrix4fv(matrix, 1, false, projectionView, 0)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uPointSize"), 1f)
+        GLES20.glLineWidth(lineWidth)
+        GLES20.glDrawArrays(GLES20.GL_LINES, 0, data.size / 6)
     }
 
     private fun drawSelectionOverlay(projectionView: FloatArray, position: Int, color: Int, matrix: Int) {
