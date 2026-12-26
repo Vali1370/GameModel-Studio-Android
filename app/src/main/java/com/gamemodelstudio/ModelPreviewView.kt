@@ -32,6 +32,11 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                        queueEvent { sceneRenderer.beginTransform() }
+                    } else {
+                        queueEvent { sceneRenderer.endTransform() }
+                    }
                     previousX = event.x
                     previousY = event.y
                     downX = event.x
@@ -71,10 +76,12 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
                     true
                 }
                 MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
+                    queueEvent { sceneRenderer.endTransform() }
                     previousSpan = 0f
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    queueEvent { sceneRenderer.endTransform() }
                     previousSpan = 0f
                     if (kotlin.math.hypot(event.x - downX, event.y - downY) < 14f && event.pointerCount == 1) {
                         val px = event.x
@@ -113,6 +120,16 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     fun setSelectionMode(mode: String) {
         queueEvent { sceneRenderer.setSelectionMode(mode) }
     }
+
+    fun undoTransform() {
+        queueEvent { sceneRenderer.undoTransform() }
+        requestRender()
+    }
+
+    fun redoTransform() {
+        queueEvent { sceneRenderer.redoTransform() }
+        requestRender()
+    }
 }
 
 private data class SceneObject(
@@ -131,7 +148,17 @@ private data class SceneObject(
     var scaleZ: Float = 1f
 )
 
+private data class ObjectTransform(
+    val x: Float, val y: Float, val z: Float,
+    val rotationX: Float, val rotationY: Float, val rotationZ: Float,
+    val scaleX: Float, val scaleY: Float, val scaleZ: Float
+)
+
 private class ModelPreviewRenderer : GLSurfaceView.Renderer {
+    private val undoHistory = mutableListOf<List<ObjectTransform>>()
+    private val redoHistory = mutableListOf<List<ObjectTransform>>()
+    private var gestureStart: List<ObjectTransform>? = null
+    private val historyLimit = 50
     @Volatile private var angleX = 22f
     @Volatile private var angleY = -28f
     private var activeTool = "انتخاب"
@@ -149,7 +176,54 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     private var program = 0
 
     fun setTool(tool: String) {
+        endTransform()
         activeTool = tool
+    }
+
+    private fun isTransformTool(): Boolean =
+        activeTool.startsWith("جابجایی") || activeTool.startsWith("چرخش") || activeTool.startsWith("مقیاس")
+
+    private fun captureTransforms(): List<ObjectTransform> = objects.map { item ->
+        ObjectTransform(item.x, item.y, item.z, item.rotationX, item.rotationY, item.rotationZ,
+            item.scaleX, item.scaleY, item.scaleZ)
+    }
+
+    private fun restoreTransforms(snapshot: List<ObjectTransform>) {
+        snapshot.forEachIndexed { index, state ->
+            val item = objects.getOrNull(index) ?: return@forEachIndexed
+            item.x = state.x; item.y = state.y; item.z = state.z
+            item.rotationX = state.rotationX; item.rotationY = state.rotationY; item.rotationZ = state.rotationZ
+            item.scaleX = state.scaleX; item.scaleY = state.scaleY; item.scaleZ = state.scaleZ
+        }
+    }
+
+    fun beginTransform() {
+        gestureStart = if (isTransformTool() && objects.isNotEmpty()) captureTransforms() else null
+    }
+
+    fun endTransform() {
+        val before = gestureStart ?: return
+        gestureStart = null
+        val after = captureTransforms()
+        if (before != after) {
+            undoHistory.add(before)
+            if (undoHistory.size > historyLimit) undoHistory.removeAt(0)
+            redoHistory.clear()
+        }
+    }
+
+    fun undoTransform() {
+        endTransform()
+        val previous = undoHistory.removeLastOrNull() ?: return
+        redoHistory.add(captureTransforms())
+        restoreTransforms(previous)
+    }
+
+    fun redoTransform() {
+        endTransform()
+        val next = redoHistory.removeLastOrNull() ?: return
+        undoHistory.add(captureTransforms())
+        restoreTransforms(next)
     }
 
     fun setSelectionMode(mode: String) {
