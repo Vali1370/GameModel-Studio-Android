@@ -139,6 +139,17 @@ fun GameModelStudioApp() {
                             )
                         }
                     }
+                    Text("مقیاس‌دهی محدود به محور", color = Color.LightGray, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("X", "Y", "Z").forEach { axis ->
+                            val axisTool = "مقیاس $axis"
+                            FilterChip(
+                                selected = selectedTool == axisTool,
+                                onClick = { selectedTool = axisTool; previewView[0]?.setTool(axisTool) },
+                                label = { Text(axis) }
+                            )
+                        }
+                    }
                 }
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
