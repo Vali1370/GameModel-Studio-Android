@@ -43,6 +43,7 @@ fun GameModelStudioApp() {
     var pickedElement by remember { mutableStateOf("هنوز عنصری انتخاب نشده است") }
     var multiSelectEnabled by remember { mutableStateOf(false) }
     var selectedObjectCount by remember { mutableIntStateOf(1) }
+    var selectedObjectIndices by remember { mutableStateOf(setOf(0)) }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = StudioBg, surface = Panel)) {
         Scaffold(
@@ -77,6 +78,7 @@ fun GameModelStudioApp() {
                                 previewView[0] = view
                                 view.onElementPicked = { pickedElement = it }
                                 view.onSelectionCountChanged = { selectedObjectCount = it }
+                                view.onSelectedObjectsChanged = { selectedObjectIndices = it.toSet() }
                                 view.setSelectionMode(selectionMode)
                                 view.setMultiSelectEnabled(multiSelectEnabled)
                             }
@@ -221,7 +223,7 @@ fun GameModelStudioApp() {
                             sceneItems.forEachIndexed { index, name ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     FilterChip(
-                                        selected = selectedIndex == index,
+                                        selected = if (multiSelectEnabled) index in selectedObjectIndices else selectedIndex == index,
                                         onClick = {
                                             selectedIndex = index
                                             selectedObject = name
