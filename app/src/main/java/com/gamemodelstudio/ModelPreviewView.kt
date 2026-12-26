@@ -291,11 +291,14 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             return
         }
         if (index in selectedObjectIndices) {
-            if (selectedObjectIndices.size > 1) selectedObjectIndices.remove(index)
+            if (selectedObjectIndices.size > 1) {
+                selectedObjectIndices.remove(index)
+                if (selectedIndex == index) selectedIndex = selectedObjectIndices.first()
+            }
         } else {
             selectedObjectIndices.add(index)
+            selectedIndex = index
         }
-        selectedIndex = index
         clearElementSelection()
     }
 
@@ -496,34 +499,31 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         val targets = (if (multiSelectEnabled) selectedObjectIndices else setOf(selectedIndex))
             .mapNotNull { objects.getOrNull(it) }
         targets.forEach { item ->
-        when (activeTool) {
-            "جابجایی" -> {
-                item.x += dx * 0.008f
-                item.y -= dy * 0.008f
+            when (activeTool) {
+                "جابجایی" -> {
+                    item.x += dx * 0.008f
+                    item.y -= dy * 0.008f
+                }
+                "جابجایی X" -> item.x += dx * 0.008f
+                "جابجایی Y" -> item.y -= dy * 0.008f
+                "جابجایی Z" -> item.z += (dx - dy) * 0.006f
+                "چرخش" -> {
+                    item.rotationY += dx * 0.7f
+                    item.rotationX += dy * 0.7f
+                }
+                "چرخش X" -> item.rotationX += dy * 0.7f
+                "چرخش Y" -> item.rotationY += dx * 0.7f
+                "چرخش Z" -> item.rotationZ += dx * 0.7f
+                "مقیاس" -> {
+                    val factor = (1f + (dx - dy) * 0.003f).coerceIn(0.85f, 1.15f)
+                    item.scaleX = (item.scaleX * factor).coerceIn(0.1f, 5f)
+                    item.scaleY = (item.scaleY * factor).coerceIn(0.1f, 5f)
+                    item.scaleZ = (item.scaleZ * factor).coerceIn(0.1f, 5f)
+                }
+                "مقیاس X" -> item.scaleX = (item.scaleX + dx * 0.006f).coerceIn(0.1f, 5f)
+                "مقیاس Y" -> item.scaleY = (item.scaleY - dy * 0.006f).coerceIn(0.1f, 5f)
+                "مقیاس Z" -> item.scaleZ = (item.scaleZ + (dx - dy) * 0.004f).coerceIn(0.1f, 5f)
             }
-            "جابجایی X" -> item.x += dx * 0.008f
-            "جابجایی Y" -> item.y -= dy * 0.008f
-            "جابجایی Z" -> item.z += (dx - dy) * 0.006f
-            "چرخش" -> {
-                item.rotationY += dx * 0.7f
-                item.rotationX += dy * 0.7f
-            }
-            "چرخش X" -> item.rotationX += dy * 0.7f
-            "چرخش Y" -> item.rotationY += dx * 0.7f
-            "چرخش Z" -> item.rotationZ += dx * 0.7f
-            "مقیاس" -> {
-                val factor = (1f + (dx - dy) * 0.003f).coerceIn(0.85f, 1.15f)
-                item.scaleX = (item.scaleX * factor).coerceIn(0.1f, 5f)
-                item.scaleY = (item.scaleY * factor).coerceIn(0.1f, 5f)
-                item.scaleZ = (item.scaleZ * factor).coerceIn(0.1f, 5f)
-            }
-            "مقیاس X" -> item.scaleX = (item.scaleX + dx * 0.006f).coerceIn(0.1f, 5f)
-            "مقیاس Y" -> item.scaleY = (item.scaleY - dy * 0.006f).coerceIn(0.1f, 5f)
-            "مقیاس Z" -> item.scaleZ = (item.scaleZ + (dx - dy) * 0.004f).coerceIn(0.1f, 5f)
-            else -> {
-                // Camera orbit is handled once, outside the selected-object loop.
-            }
-        }
         }
         if (!isTransformTool()) {
             angleY += dx * 0.45f
