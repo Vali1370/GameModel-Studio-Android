@@ -126,7 +126,9 @@ private data class SceneObject(
     var rotationX: Float = 0f,
     var rotationY: Float = 0f,
     var rotationZ: Float = 0f,
-    var scale: Float = 1f
+    var scaleX: Float = 1f,
+    var scaleY: Float = 1f,
+    var scaleZ: Float = 1f
 )
 
 private class ModelPreviewRenderer : GLSurfaceView.Renderer {
@@ -215,7 +217,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             Matrix.rotateM(modelMatrix, 0, item.rotationY, 0f, 1f, 0f)
             Matrix.rotateM(modelMatrix, 0, item.rotationX, 1f, 0f, 0f)
             Matrix.rotateM(modelMatrix, 0, item.rotationZ, 0f, 0f, 1f)
-            Matrix.scaleM(modelMatrix, 0, item.scale, item.scale, item.scale)
+            Matrix.scaleM(modelMatrix, 0, item.scaleX, item.scaleY, item.scaleZ)
             val objectMvp = FloatArray(16)
             Matrix.multiplyMM(objectMvp, 0, pv, 0, modelMatrix, 0)
 
@@ -356,8 +358,14 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             "چرخش Y" -> if (selected != null) selected.rotationY += dx * 0.7f
             "چرخش Z" -> if (selected != null) selected.rotationZ += dx * 0.7f
             "مقیاس" -> if (selected != null) {
-                selected.scale = (selected.scale + (dx - dy) * 0.003f).coerceIn(0.15f, 4f)
+                val factor = (1f + (dx - dy) * 0.003f).coerceIn(0.85f, 1.15f)
+                selected.scaleX = (selected.scaleX * factor).coerceIn(0.1f, 5f)
+                selected.scaleY = (selected.scaleY * factor).coerceIn(0.1f, 5f)
+                selected.scaleZ = (selected.scaleZ * factor).coerceIn(0.1f, 5f)
             }
+            "مقیاس X" -> if (selected != null) selected.scaleX = (selected.scaleX + dx * 0.006f).coerceIn(0.1f, 5f)
+            "مقیاس Y" -> if (selected != null) selected.scaleY = (selected.scaleY - dy * 0.006f).coerceIn(0.1f, 5f)
+            "مقیاس Z" -> if (selected != null) selected.scaleZ = (selected.scaleZ + (dx - dy) * 0.004f).coerceIn(0.1f, 5f)
             else -> {
                 angleY += dx * 0.45f
                 angleX = (angleX + dy * 0.45f).coerceIn(-85f, 85f)
@@ -424,7 +432,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             Matrix.rotateM(model, 0, item.rotationY, 0f, 1f, 0f)
             Matrix.rotateM(model, 0, item.rotationX, 1f, 0f, 0f)
             Matrix.rotateM(model, 0, item.rotationZ, 0f, 0f, 1f)
-            Matrix.scaleM(model, 0, item.scale, item.scale, item.scale)
+            Matrix.scaleM(model, 0, item.scaleX, item.scaleY, item.scaleZ)
             Matrix.multiplyMM(mvp, 0, projectionView, 0, model, 0)
 
             item.vertices.position(0)
@@ -441,6 +449,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             drawTransformGizmo(position, color, matrix)
         } else if (activeTool.startsWith("چرخش")) {
             drawRotationGizmo(position, color, matrix)
+        } else if (activeTool.startsWith("مقیاس")) {
+            drawScaleGizmo(position, color, matrix)
         }
         GLES20.glDisableVertexAttribArray(position)
         GLES20.glDisableVertexAttribArray(color)
@@ -480,7 +490,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         Matrix.rotateM(model, 0, item.rotationY, 0f, 1f, 0f)
         Matrix.rotateM(model, 0, item.rotationX, 1f, 0f, 0f)
         Matrix.rotateM(model, 0, item.rotationZ, 0f, 0f, 1f)
-        Matrix.scaleM(model, 0, item.scale, item.scale, item.scale)
+        Matrix.scaleM(model, 0, item.scaleX, item.scaleY, item.scaleZ)
         val overlayMvp = FloatArray(16)
         Matrix.multiplyMM(overlayMvp, 0, projectionView, 0, model, 0)
 
@@ -584,6 +594,44 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             GLES20.glUniformMatrix4fv(matrix, 1, false, ringMvp, 0)
             GLES20.glDrawArrays(GLES20.GL_LINE_LOOP, 0, segments)
         }
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+    }
+
+    private fun drawScaleGizmo(position: Int, color: Int, matrix: Int) {
+        val item = objects.getOrNull(selectedIndex) ?: return
+        val data = floatArrayOf(
+            0f,0f,0f, 1f,0.22f,0.18f,  1.15f,0f,0f, 1f,0.22f,0.18f,
+            0f,0f,0f, 0.20f,1f,0.34f,  0f,1.15f,0f, 0.20f,1f,0.34f,
+            0f,0f,0f, 0.22f,0.55f,1f,  0f,0f,1.15f, 0.22f,0.55f,1f
+        )
+        val buffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder())
+            .asFloatBuffer().apply { put(data); position(0) }
+        val modelMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+        Matrix.translateM(modelMatrix, 0, item.x, item.y, item.z)
+        val rotation = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+        Matrix.rotateM(rotation, 0, angleY, 0f, 1f, 0f)
+        Matrix.rotateM(rotation, 0, angleX, 1f, 0f, 0f)
+        val cameraView = FloatArray(16)
+        Matrix.multiplyMM(cameraView, 0, view, 0, rotation, 0)
+        val pv = FloatArray(16)
+        Matrix.multiplyMM(pv, 0, projection, 0, cameraView, 0)
+        val gizmoMvp = FloatArray(16)
+        Matrix.multiplyMM(gizmoMvp, 0, pv, 0, modelMatrix, 0)
+        buffer.position(0)
+        GLES20.glEnableVertexAttribArray(position)
+        GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 24, buffer)
+        buffer.position(3)
+        GLES20.glEnableVertexAttribArray(color)
+        GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 24, buffer)
+        GLES20.glUniformMatrix4fv(matrix, 1, false, gizmoMvp, 0)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glLineWidth(3f)
+        GLES20.glDrawArrays(GLES20.GL_LINES, 0, 6)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uPointSize"), 13f)
+        GLES20.glDrawArrays(GLES20.GL_POINTS, 1, 1)
+        GLES20.glDrawArrays(GLES20.GL_POINTS, 3, 1)
+        GLES20.glDrawArrays(GLES20.GL_POINTS, 5, 1)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uPointSize"), 1f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
     }
 
