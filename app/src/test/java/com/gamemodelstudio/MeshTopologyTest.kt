@@ -101,6 +101,23 @@ class MeshOperationsTest {
         MeshTopology(edited)
     }
 
+    @Test fun deletingFaceRemovesFaceAndPrunesOnlyUnusedVertices() {
+        val source = MeshPrimitiveFactory.create("Cube")
+        val edited = MeshOperations.deleteFaces(source, setOf(0))
+        assertEquals(5, edited.faces.size)
+        assertEquals(8, edited.vertices.size)
+        assert(edited.faces.none { it.id == 0 })
+        MeshTopology(edited)
+    }
+
+    @Test fun deletingAllFacesProducesValidEmptyTopology() {
+        val source = MeshPrimitiveFactory.create("Cube")
+        val edited = MeshOperations.deleteFaces(source, source.faces.map { it.id }.toSet())
+        assertEquals(0, edited.faces.size)
+        assertEquals(0, edited.vertices.size)
+        assertEquals(0, MeshTopology(edited).edges.size)
+    }
+
     @Test fun mergeVerticesKeepsStableSurvivorAndValidFaces() {
         val source = MeshPrimitiveFactory.create("Cube")
         val edited = MeshOperations.mergeVertices(source, setOf(0, 1))
