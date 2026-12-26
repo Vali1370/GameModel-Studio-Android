@@ -22,7 +22,7 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 - [x] Visible vertex marker, selected edge line and selected face outline overlays
 - [ ] Multi-select
 - [ ] Extrude, inset, bevel, merge
-- [ ] Undo / redo command stack
+- [x] Undo / redo history for object move, rotation and scale gestures (50-step limit; mesh edits and scene structure excluded)
 
 ## Phase 3 — Game asset pipeline
 - [ ] Materials and texture slots
