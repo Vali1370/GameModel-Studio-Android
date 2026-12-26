@@ -43,6 +43,22 @@ and verify the exact upstream license/version.
 - Planned adaptation: viewport navigation, wireframe/edge display, model statistics and import UX.
 - Caution: verify the current license file before reusing code or assets.
 
+### 5. Whisk3D Editor and Whisk3D Core
+- Editor repository: https://github.com/Dante-Leoncini/Whisk3D-Editor
+- Core repository: https://github.com/Dante-Leoncini/Whisk3D-Core
+- License: MIT (confirmed in the editor repository's LICENSE.md and the Core repository listing).
+- Relevant ideas: distinct Object/Edit modes; vertex, edge and face selection; transform gizmos; loop cut,
+  proportional editing, snapping and X-Ray; wireframe/normal display; a lightweight cross-platform
+  rendering abstraction; import/export of glTF/GLB; and an open project container.
+- Format note: the documented .w3d project is a ZIP container with a JSON scene, Lua scripts,
+  textures/audio and glTF/GLB model assets. This is a useful future direction for a portable
+  GameModel Studio project package; it is not implemented here.
+- Planned adaptation: adopt the editor workflow in small Android-friendly steps, starting with
+  visible component selection, then transform gizmos, undo/redo, and glTF/GLB interchange.
+- Caution: Whisk3D is a C++ application and its Core is a separate rendering abstraction. Do not
+  transplant the full engine into this Kotlin/OpenGL ES app as a quick patch. Preserve MIT notices
+  if any source is later reused, and review third-party dependency licenses independently.
+
 ## Architecture decisions for GameModel Studio
 
 1. Keep the editor UI (Jetpack Compose) separate from the renderer and mesh/topology model.
