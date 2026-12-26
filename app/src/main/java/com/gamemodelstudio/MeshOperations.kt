@@ -98,10 +98,11 @@ object MeshOperations {
             val bId = aId + 1
             newVertices += MeshVertex(aId, aPoint)
             newVertices += MeshVertex(bId, bPoint)
+            val rotatedIds = ids.drop(edgeIndex) + ids.take(edgeIndex)
             val replacement = if (forward) {
-                ids.toMutableList().apply { removeAt(nextIndex); removeAt(edgeIndex); add(edgeIndex, bId); add(edgeIndex, aId) }
+                listOf(aId, bId) + rotatedIds.drop(2)
             } else {
-                ids.toMutableList().apply { removeAt(nextIndex); removeAt(edgeIndex); add(edgeIndex, aId); add(edgeIndex, bId) }
+                listOf(bId, aId) + rotatedIds.drop(2)
             }
             replacements[face.id] = face.copy(vertexIds = replacement)
             sides += Side(face.id, aId, bId, face)
