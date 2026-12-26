@@ -157,6 +157,26 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         queueEvent { sceneRenderer.setSelectionMode(mode) }
     }
 
+    fun setMultiElementSelectEnabled(enabled: Boolean) {
+        queueEvent { sceneRenderer.setMultiElementSelectEnabled(enabled) }
+    }
+
+    fun mergeSelectedVertices() {
+        queueEvent {
+            val success = sceneRenderer.mergeSelectedVertices()
+            post { onMeshOperationResult?.invoke(if (success) "رأس‌های انتخاب‌شده ادغام شدند" else "حداقل دو رأس متصل را انتخاب کنید") }
+        }
+        requestRender()
+    }
+
+    fun deleteSelectedFaces() {
+        queueEvent {
+            val success = sceneRenderer.deleteSelectedFaces()
+            post { onMeshOperationResult?.invoke(if (success) "وجه‌های انتخاب‌شده حذف شدند" else "ابتدا یک یا چند وجه انتخاب کنید") }
+        }
+        requestRender()
+    }
+
     fun undoTransform() {
         queueEvent { sceneRenderer.undoTransform() }
         requestRender()
@@ -244,6 +264,10 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     private val historyLimit = 50
     private val geometryUndo = mutableListOf<List<MeshData>>()
     private val geometryRedo = mutableListOf<List<MeshData>>()
+    private var multiElementSelectEnabled = false
+    private val selectedVertexIds = linkedSetOf<Int>()
+    private val selectedEdges = linkedSetOf<MeshEdge>()
+    private val selectedFaceIds = linkedSetOf<Int>()
     @Volatile private var angleX = 22f
     @Volatile private var angleY = -28f
     private var activeTool = "انتخاب"
@@ -421,6 +445,33 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         clearElementSelection()
     }
 
+    fun setMultiElementSelectEnabled(enabled: Boolean) {
+        multiElementSelectEnabled = enabled
+        clearElementSelection()
+    }
+
+    fun mergeSelectedVertices(): Boolean {
+        val item = objects.getOrNull(selectedIndex) ?: return false
+        if (selectedVertexIds.size < 2) return false
+        val edited = runCatching { MeshOperations.mergeVertices(item.editableMesh, selectedVertexIds.toSet()) }.getOrNull() ?: return false
+        saveGeometryUndo()
+        item.editableMesh = edited
+        rebuildRenderMesh(item)
+        clearElementSelection()
+        return true
+    }
+
+    fun deleteSelectedFaces(): Boolean {
+        val item = objects.getOrNull(selectedIndex) ?: return false
+        if (selectedFaceIds.isEmpty()) return false
+        val edited = runCatching { MeshOperations.deleteFaces(item.editableMesh, selectedFaceIds.toSet()) }.getOrNull() ?: return false
+        saveGeometryUndo()
+        item.editableMesh = edited
+        rebuildRenderMesh(item)
+        clearElementSelection()
+        return true
+    }
+
     fun setMultiSelectEnabled(enabled: Boolean) {
         endTransform()
         multiSelectEnabled = enabled
@@ -455,6 +506,9 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         selectedVertexId = null
         selectedEdge = null
         selectedFaceId = null
+        selectedVertexIds.clear()
+        selectedEdges.clear()
+        selectedFaceIds.clear()
     }
 
     fun selectObject(index: Int) {
@@ -610,9 +664,30 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                 selectedObjectIndices.add(objectHit)
             }
             selectedElementMode = selectionMode
-            selectedVertexId = if (selectionMode == "Vertex") vertexHit else null
-            selectedEdge = if (selectionMode == "Edge") edgeHit else null
-            selectedFaceId = if (selectionMode == "Face") faceHit else null
+            when (selectionMode) {
+                "Vertex" -> {
+                    selectedVertexId = vertexHit
+                    selectedEdge = null
+                    selectedFaceId = null
+                    if (!multiElementSelectEnabled) selectedVertexIds.clear()
+                    vertexHit?.let { if (multiElementSelectEnabled && it in selectedVertexIds) selectedVertexIds.remove(it) else selectedVertexIds.add(it) }
+                }
+                "Edge" -> {
+                    selectedVertexId = null
+                    selectedEdge = edgeHit
+                    selectedFaceId = null
+                    if (!multiElementSelectEnabled) selectedEdges.clear()
+                    edgeHit?.let { if (multiElementSelectEnabled && it in selectedEdges) selectedEdges.remove(it) else selectedEdges.add(it) }
+                }
+                "Face" -> {
+                    selectedVertexId = null
+                    selectedEdge = null
+                    selectedFaceId = faceHit
+                    if (!multiElementSelectEnabled) selectedFaceIds.clear()
+                    faceHit?.let { if (multiElementSelectEnabled && it in selectedFaceIds) selectedFaceIds.remove(it) else selectedFaceIds.add(it) }
+                }
+                else -> clearElementSelection()
+            }
         }
         return result
     }
@@ -824,30 +899,26 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         val item = objects.getOrNull(selectedIndex) ?: return
         val mesh = item.editableMesh
         val byId = mesh.vertices.associateBy { it.id }
-        val points = when (selectedElementMode) {
-            "Vertex" -> selectedVertexId?.let { id -> byId[id]?.position?.let { listOf(it) } }
-            "Edge" -> selectedEdge?.let { edge ->
-                listOf(byId.getValue(edge.firstVertexId).position, byId.getValue(edge.secondVertexId).position)
-            }
-            "Face" -> selectedFaceId?.let { id ->
-                mesh.faces.firstOrNull { it.id == id }?.vertexIds?.map { byId.getValue(it).position }
-            }
-            else -> null
-        } ?: return
-        if (points.isEmpty()) return
-
-        val data = FloatArray(points.size * 6)
-        points.forEachIndexed { index, point ->
-            val offset = index * 6
-            data[offset] = point.x
-            data[offset + 1] = point.y
-            data[offset + 2] = point.z
-            data[offset + 3] = 1f
-            data[offset + 4] = 0.58f
-            data[offset + 5] = 0.12f
+        val vertices = selectedVertexIds.mapNotNull { byId[it]?.position }
+        val edges = selectedEdges.mapNotNull { edge ->
+            val a = byId[edge.firstVertexId]?.position
+            val b = byId[edge.secondVertexId]?.position
+            if (a != null && b != null) listOf(a, b) else null
+        }.flatten()
+        val faces = selectedFaceIds.mapNotNull { id ->
+            mesh.faces.firstOrNull { it.id == id }?.vertexIds?.mapNotNull { byId[it]?.position }
         }
+        val data = mutableListOf<Float>()
+        fun append(point: MeshVec3) {
+            data += point.x; data += point.y; data += point.z
+            data += 1f; data += 0.58f; data += 0.12f
+        }
+        vertices.forEach(::append)
+        edges.forEach(::append)
+        faces.flatten().forEach(::append)
+        if (data.isEmpty()) return
         val buffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder())
-            .asFloatBuffer().apply { put(data); position(0) }
+            .asFloatBuffer().apply { put(data.toFloatArray()); position(0) }
 
         Matrix.setIdentityM(model, 0)
         Matrix.translateM(model, 0, item.x, item.y, item.z)
@@ -857,7 +928,6 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         Matrix.scaleM(model, 0, item.scaleX, item.scaleY, item.scaleZ)
         val overlayMvp = FloatArray(16)
         Matrix.multiplyMM(overlayMvp, 0, projectionView, 0, model, 0)
-
         buffer.position(0)
         GLES20.glEnableVertexAttribArray(position)
         GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 24, buffer)
@@ -866,10 +936,12 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 24, buffer)
         GLES20.glUniformMatrix4fv(matrix, 1, false, overlayMvp, 0)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uPointSize"), 18f)
-        when (selectedElementMode) {
-            "Vertex" -> GLES20.glDrawArrays(GLES20.GL_POINTS, 0, 1)
-            "Edge" -> GLES20.glDrawArrays(GLES20.GL_LINES, 0, 2)
-            "Face" -> GLES20.glDrawArrays(GLES20.GL_LINE_LOOP, 0, points.size)
+        if (vertices.isNotEmpty()) GLES20.glDrawArrays(GLES20.GL_POINTS, 0, vertices.size)
+        if (edges.isNotEmpty()) GLES20.glDrawArrays(GLES20.GL_LINES, vertices.size, edges.size)
+        var offset = vertices.size + edges.size
+        faces.forEach { facePoints ->
+            GLES20.glDrawArrays(GLES20.GL_LINE_LOOP, offset, facePoints.size)
+            offset += facePoints.size
         }
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uPointSize"), 1f)
     }
