@@ -68,3 +68,45 @@ class MeshPrimitiveFactoryTest {
         assertEquals(16, mesh.faces.count { it.vertexIds.size == 4 })
     }
 }
+
+
+class MeshOperationsTest {
+    @Test fun extrudeFaceAddsTopAndSideFacesWithoutMutatingSource() {
+        val source = MeshPrimitiveFactory.create("Cube")
+        val edited = MeshOperations.extrudeFace(source, faceId = 0, distance = 0.5f)
+        assertEquals(8, source.vertices.size)
+        assertEquals(12, edited.vertices.size)
+        assertEquals(11, edited.faces.size)
+        assertEquals(4, edited.faces.count { it.vertexIds.size == 4 && it.id >= 6 })
+        assertEquals(8, edited.faces.last().vertexIds.size.coerceAtMost(4))
+        MeshTopology(edited)
+    }
+
+    @Test fun insetFaceCreatesInnerFaceAndBorderQuads() {
+        val source = MeshPrimitiveFactory.create("Cube")
+        val edited = MeshOperations.insetFace(source, faceId = 0, amount = 0.2f)
+        assertEquals(12, edited.vertices.size)
+        assertEquals(10, edited.faces.size)
+        assertEquals(4, edited.faces.count { it.id >= 6 })
+        assertEquals(4, edited.faces.first { it.id == 0 }.vertexIds.size)
+        MeshTopology(edited)
+    }
+
+    @Test fun bevelManifoldCubeEdgeCreatesChamferStrip() {
+        val source = MeshPrimitiveFactory.create("Cube")
+        val edited = MeshOperations.bevelEdge(source, MeshEdge.of(0, 3), amount = 0.15f)
+        assertEquals(12, edited.vertices.size)
+        assertEquals(7, edited.faces.size)
+        assertEquals(4, edited.faces.last().vertexIds.size)
+        MeshTopology(edited)
+    }
+
+    @Test fun mergeVerticesKeepsStableSurvivorAndValidFaces() {
+        val source = MeshPrimitiveFactory.create("Cube")
+        val edited = MeshOperations.mergeVertices(source, setOf(0, 1))
+        assertEquals(7, edited.vertices.size)
+        assertEquals(0, edited.vertices.first().id)
+        assertEquals(6, edited.faces.size)
+        MeshTopology(edited)
+    }
+}
