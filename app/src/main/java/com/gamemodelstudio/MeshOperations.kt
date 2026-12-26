@@ -124,6 +124,18 @@ object MeshOperations {
         return MeshData(remainingVertices, remainingFaces)
     }
 
+    /** Removes selected vertices and every face that depends on them, then prunes orphan vertices. */
+    fun deleteVertices(mesh: MeshData, vertexIds: Set<Int>): MeshData {
+        require(vertexIds.isNotEmpty()) { "Select at least one vertex to delete" }
+        require(vertexIds.all { id -> mesh.vertices.any { it.id == id } }) {
+            "One or more selected vertices do not exist"
+        }
+        val remainingFaces = mesh.faces.filterNot { face -> face.vertexIds.any { it in vertexIds } }
+        val usedVertexIds = remainingFaces.flatMap { it.vertexIds }.toSet()
+        val remainingVertices = mesh.vertices.filter { it.id in usedVertexIds }
+        return MeshData(remainingVertices, remainingFaces)
+    }
+
     /** Merges two or more vertices at their centroid, keeping the smallest selected ID. */
     fun mergeVertices(mesh: MeshData, vertexIds: Set<Int>): MeshData {
         require(vertexIds.size >= 2) { "Select at least two vertices to merge" }
