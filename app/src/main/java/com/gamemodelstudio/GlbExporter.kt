@@ -5,6 +5,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Base64
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -20,7 +21,8 @@ object GlbExporter {
         val normals: List<Float>,
         val indices: List<Int>,
         val min: List<Float>,
-        val max: List<Float>
+        val max: List<Float>,
+        val uvs: List<Float>
     )
 
     fun export(project: ProjectDocument): ByteArray {
@@ -29,12 +31,21 @@ object GlbExporter {
         val accessors = JSONArray()
         val meshes = JSONArray()
         val materials = JSONArray()
+        val images = JSONArray()
+        val textures = JSONArray()
         val nodes = JSONArray()
         val sceneNodes = JSONArray()
 
         project.objects.forEach { item ->
             validateObject(item)
-            val geometry = buildGeometry(item.mesh)
+            val textureBytes = item.textureData?.let { encoded ->
+                runCatching { Base64.getDecoder().decode(encoded) }
+                    .getOrElse { throw IllegalArgumentException("Invalid embedded texture data", it) }
+                    .also { require(it.isNotEmpty() && it.size <= 2 * 1024 * 1024) { "Embedded texture must be between 1 byte and 2 MB" } }
+            }
+            val exportMesh = if (textureBytes != null && item.mesh.cornerUvs.isEmpty())
+                MeshOperations.generatePlanarUvs(item.mesh) else item.mesh
+            val geometry = buildGeometry(exportMesh, textureBytes != null)
             if (geometry.indices.isEmpty()) return@forEach
 
             val positionOffset = appendFloats(binary, geometry.positions)
@@ -59,6 +70,32 @@ object GlbExporter {
                 .put("bufferView", normalView).put("componentType", 5126)
                 .put("count", geometry.normals.size / 3).put("type", "VEC3"))
 
+
+            var uvAccessor: Int? = null
+            if (textureBytes != null) {
+                val uvOffset = appendFloats(binary, geometry.uvs)
+                val uvView = bufferViews.length()
+                bufferViews.put(JSONObject()
+                    .put("buffer", 0).put("byteOffset", uvOffset)
+                    .put("byteLength", geometry.uvs.size * 4).put("target", 34962))
+                uvAccessor = accessors.length()
+                accessors.put(JSONObject()
+                    .put("bufferView", uvView).put("componentType", 5126)
+                    .put("count", geometry.uvs.size / 2).put("type", "VEC2"))
+
+                pad(binary)
+                val imageOffset = binary.size()
+                binary.write(textureBytes)
+                val imageView = bufferViews.length()
+                bufferViews.put(JSONObject()
+                    .put("buffer", 0).put("byteOffset", imageOffset)
+                    .put("byteLength", textureBytes.size))
+                val imageIndex = images.length()
+                images.put(JSONObject().put("name", "${item.name} Texture")
+                    .put("bufferView", imageView).put("mimeType", "image/jpeg"))
+                textures.put(JSONObject().put("source", imageIndex))
+            }
+
             val indexOffset = appendInts(binary, geometry.indices)
             val indexView = bufferViews.length()
             bufferViews.put(JSONObject()
@@ -70,17 +107,23 @@ object GlbExporter {
                 .put("count", geometry.indices.size).put("type", "SCALAR")
                 .put("min", JSONArray(listOf(0))).put("max", JSONArray(listOf(geometry.indices.maxOrNull() ?: 0))))
 
+            val pbr = JSONObject()
+                .put("baseColorFactor", JSONArray(listOf(item.colorR, item.colorG, item.colorB, item.colorA)))
+                .put("metallicFactor", item.metallic)
+                .put("roughnessFactor", item.roughness)
+            if (textureBytes != null) {
+                pbr.put("baseColorTexture", JSONObject().put("index", textures.length() - 1))
+            }
             val materialIndex = materials.length()
             materials.put(JSONObject().put("name", "${item.name} Material")
-                .put("pbrMetallicRoughness", JSONObject()
-                    .put("baseColorFactor", JSONArray(listOf(item.colorR, item.colorG, item.colorB, item.colorA)))
-                    .put("metallicFactor", item.metallic)
-                    .put("roughnessFactor", item.roughness)))
+                .put("pbrMetallicRoughness", pbr))
             val meshIndex = meshes.length()
             val primitive = JSONObject()
                 .put("attributes", JSONObject()
                     .put("POSITION", positionAccessor)
-                    .put("NORMAL", normalAccessor))
+                    .put("NORMAL", normalAccessor).apply {
+                        if (uvAccessor != null) put("TEXCOORD_0", uvAccessor)
+                    })
                 .put("indices", indexAccessor)
                 .put("material", materialIndex)
                 .put("mode", 4)
@@ -110,6 +153,10 @@ object GlbExporter {
             .put("accessors", accessors)
             .put("bufferViews", bufferViews)
             .put("buffers", JSONArray().put(JSONObject().put("byteLength", binaryBytes.size)))
+        if (images.length() > 0) {
+            root.put("images", images)
+            root.put("textures", textures)
+        }
 
         val jsonBytes = root.toString().toByteArray(Charsets.UTF_8)
         val paddedJsonLength = align4(jsonBytes.size)
@@ -151,12 +198,17 @@ object GlbExporter {
         }
     }
 
-    private fun buildGeometry(mesh: MeshData): Geometry {
+    private fun buildGeometry(mesh: MeshData, includeUvs: Boolean): Geometry {
         val byId = mesh.vertices.associateBy { it.id }
         val positions = ArrayList<Float>()
         val normals = ArrayList<Float>()
         val indices = ArrayList<Int>()
+        val uvs = ArrayList<Float>()
         mesh.faces.forEach { face ->
+            val faceUvs = mesh.cornerUvs.filter { it.faceId == face.id }.associate { it.vertexId to (it.u to it.v) }
+            val faceVertexIdsByPosition = face.vertexIds.mapNotNull { id ->
+                byId[id]?.position?.let { Triple(it, id, faceUvs[id]) }
+            }
             MeshTriangulator.triangulate(face, byId).forEach triangleLoop@ { triangle ->
                 val abx = triangle.b.x - triangle.a.x
                 val aby = triangle.b.y - triangle.a.y
@@ -174,6 +226,11 @@ object GlbExporter {
                 points.forEach { point ->
                     positions.add(point.x); positions.add(point.y); positions.add(point.z)
                     normals.add(nx); normals.add(ny); normals.add(nz)
+                    if (includeUvs) {
+                        val uv = faceVertexIdsByPosition.firstOrNull { it.first == point }?.third
+                        uvs.add(uv?.first ?: 0f)
+                        uvs.add(uv?.second ?: 0f)
+                    }
                 }
                 val first = positions.size / 3 - 3
                 indices.add(first); indices.add(first + 1); indices.add(first + 2)
@@ -187,7 +244,7 @@ object GlbExporter {
                 max[axis] = maxOf(max[axis], positions[i + axis])
             }
         }
-        return Geometry(positions, normals, indices, min, max)
+        return Geometry(positions, normals, indices, min, max, uvs)
     }
 
     private fun appendFloats(output: ByteArrayOutputStream, values: List<Float>): Int {
