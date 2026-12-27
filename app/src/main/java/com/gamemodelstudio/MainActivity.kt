@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun GameModelStudioApp() {
     var selectedTool by remember { mutableStateOf("انتخاب") }
+    var selectedMaterial by remember { mutableStateOf("فیروزه‌ای") }
     var objectCount by remember { mutableIntStateOf(1) }
     var selectedObject by remember { mutableStateOf("Cube") }
     val previewView = remember { arrayOfNulls<ModelPreviewView>(1) }
@@ -443,6 +444,32 @@ fun GameModelStudioApp() {
                                 Icon(Icons.Default.Add, contentDescription = null)
                                 Spacer(Modifier.width(6.dp))
                                 Text("ساخت مدل با متن")
+                            }
+                        }
+                    }
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("مواد و ظاهر شیء انتخاب‌شده", color = Color.White)
+                            Text("رنگ و ویژگی‌های PBR برای هر شیء جداگانه ذخیره و در خروجی GLB صادر می‌شوند.", color = Color.LightGray, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("فیروزه‌ای", "قرمز", "آبی").forEach { preset ->
+                                    FilterChip(
+                                        selected = selectedMaterial == preset,
+                                        onClick = { selectedMaterial = preset; previewView[0]?.setSelectedMaterial(preset) },
+                                        label = { Text(preset) }
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("سبز", "طلایی", "فلزی").forEach { preset ->
+                                    FilterChip(
+                                        selected = selectedMaterial == preset,
+                                        onClick = { selectedMaterial = preset; previewView[0]?.setSelectedMaterial(preset) },
+                                        label = { Text(preset) }
+                                    )
+                                }
                             }
                         }
                     }
