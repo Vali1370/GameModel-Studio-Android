@@ -36,7 +36,8 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 - [x] Versioned JSON project codec with mesh topology and transform round-trip tests
 - [x] Android document-picker workflow for saving and opening editable scene projects
 - [ ] Collision helpers
-- [ ] GLB/glTF export and Godot validation
+- [x] Binary glTF 2.0 (.glb) export with triangulated geometry, flat normals, PBR default material and preserved object transforms
+- [ ] Import exported GLB into Godot and validate materials, orientation and scale in-engine
 
 ## Phase 4 — Advanced tools
 - [ ] Skeleton and animation timeline
