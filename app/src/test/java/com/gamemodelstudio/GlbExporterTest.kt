@@ -121,4 +121,43 @@ class GlbExporterTest {
             GlbExporter.export(ProjectDocument(listOf(item)))
         }
     }
+
+    @Test fun texturedObjectExportsEmbeddedJpegAndTexcoordAccessor() {
+        val jpeg = java.util.Base64.getEncoder().encodeToString(byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        ))
+        val mesh = MeshPrimitiveFactory.create("Cube")
+        val project = ProjectDocument(listOf(ProjectObject(
+            name = "Textured Cube", mesh = mesh, textureData = jpeg
+        )))
+        val glb = GlbExporter.export(project)
+        val buffer = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.position(12)
+        val jsonLength = buffer.int
+        buffer.int
+        val jsonBytes = ByteArray(jsonLength)
+        buffer.get(jsonBytes)
+        val root = JSONObject(String(jsonBytes, Charsets.UTF_8).trimEnd(' '))
+        val primitive = root.getJSONArray("meshes").getJSONObject(0)
+            .getJSONArray("primitives").getJSONObject(0)
+        val uvAccessorIndex = primitive.getJSONObject("attributes").getInt("TEXCOORD_0")
+        val uvAccessor = root.getJSONArray("accessors").getJSONObject(uvAccessorIndex)
+        assertEquals("VEC2", uvAccessor.getString("type"))
+        assertEquals(36, uvAccessor.getInt("count"))
+        assertEquals("image/jpeg", root.getJSONArray("images").getJSONObject(0).getString("mimeType"))
+        assertEquals(0, root.getJSONArray("textures").getJSONObject(0).getInt("source"))
+        assertEquals(0, root.getJSONArray("materials").getJSONObject(0)
+            .getJSONObject("pbrMetallicRoughness").getJSONObject("baseColorTexture").getInt("index"))
+        assertTrue(root.getJSONArray("bufferViews").length() >= 5)
+    }
+
+    @Test fun rejectsMalformedEmbeddedTextureData() {
+        val item = ProjectObject(
+            "Bad texture", MeshPrimitiveFactory.create("Cube"), textureData = "not-base64!"
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            GlbExporter.export(ProjectDocument(listOf(item)))
+        }
+    }
+
 }
