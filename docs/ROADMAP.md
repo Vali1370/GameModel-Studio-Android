@@ -32,11 +32,12 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 - [x] Undo / redo history for object move, rotation and scale gestures (50-step limit; mesh edits and scene structure excluded)
 
 ## Phase 3 — Game asset pipeline
-- [ ] Materials and texture slots
+- [x] Per-object base color, metallic and roughness presets with project save/load and independent GLB PBR materials
+- [ ] Texture image slots and UV mapping
 - [x] Versioned JSON project codec with mesh topology and transform round-trip tests
 - [x] Android document-picker workflow for saving and opening editable scene projects
 - [ ] Collision helpers
-- [x] Binary glTF 2.0 (.glb) export with triangulated geometry, flat normals, PBR default material and preserved object transforms
+- [x] Binary glTF 2.0 (.glb) export with triangulated geometry, flat normals, per-object PBR materials and preserved object transforms
 - [ ] Import exported GLB into Godot and validate materials, orientation and scale in-engine (manual validation still pending; see [GODOT_IMPORT.md](GODOT_IMPORT.md))
 - [x] Reject non-finite vertex coordinates and object transforms during GLB export
 
