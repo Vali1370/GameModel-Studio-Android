@@ -58,7 +58,7 @@ class ProjectCodecTest {
     @Test fun rejectsNonFiniteTransformNumbers() {
         val json = ProjectCodec.encode(ProjectDocument(listOf(
             ProjectObject("Cube", MeshPrimitiveFactory.create("Cube"))
-         )).replace(Regex("\\"x\\":\\s*0\\.0"), "\\"x\\": 1e999")
+        )).replace("\"x\": 0.0", "\"x\": 1e999")
         assertThrows(IllegalArgumentException::class.java) {
             ProjectCodec.decode(json)
         }
