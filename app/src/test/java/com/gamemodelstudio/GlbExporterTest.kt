@@ -3,6 +3,7 @@ package com.gamemodelstudio
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -62,5 +63,30 @@ class GlbExporterTest {
         buffer.get(bytes)
         val root = JSONObject(String(bytes, Charsets.UTF_8).trimEnd(' '))
         assertEquals(9, root.getJSONArray("accessors").getJSONObject(2).getInt("count"))
+    }
+
+    @Test fun rejectsNonFiniteVertexCoordinates() {
+        val mesh = MeshData(
+            listOf(
+                MeshVertex(1, MeshVec3(Float.NaN, 0f, 0f)),
+                MeshVertex(2, MeshVec3(1f, 0f, 0f)),
+                MeshVertex(3, MeshVec3(0f, 1f, 0f))
+            ),
+            listOf(MeshFace(1, listOf(1, 2, 3)))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            GlbExporter.export(ProjectDocument(listOf(ProjectObject("Invalid mesh", mesh))))
+        }
+    }
+
+    @Test fun rejectsNonFiniteObjectTransforms() {
+        val item = ProjectObject(
+            name = "Invalid transform",
+            mesh = MeshPrimitiveFactory.create("Cube"),
+            x = Float.POSITIVE_INFINITY
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            GlbExporter.export(ProjectDocument(listOf(item)))
+        }
     }
 }
