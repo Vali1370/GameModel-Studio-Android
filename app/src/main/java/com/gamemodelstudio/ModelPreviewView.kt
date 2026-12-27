@@ -711,6 +711,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                 textureData = saved.textureData
             )
             rebuildRenderMesh(item)
+            item.textureData?.let { encoded -> item.textureId = uploadTexture(encoded) }
             objects.add(item)
         }
         selectedIndex = if (objects.isEmpty()) 0 else document.selectedObjectIndex
