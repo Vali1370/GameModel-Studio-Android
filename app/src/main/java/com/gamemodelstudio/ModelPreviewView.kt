@@ -122,6 +122,23 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         queueEvent { sceneRenderer.setTool(tool) }
     }
 
+    fun exportProject(callback: (ProjectDocument) -> Unit) {
+        queueEvent {
+            val document = sceneRenderer.toProjectDocument()
+            post { callback(document) }
+        }
+    }
+
+    fun loadProject(document: ProjectDocument, callback: (List<String>, Int) -> Unit) {
+        queueEvent {
+            sceneRenderer.loadProject(document)
+            val names = sceneRenderer.projectObjectNames()
+            val index = sceneRenderer.projectSelectedIndex()
+            post { callback(names, index) }
+        }
+        requestRender()
+    }
+
     fun selectObject(index: Int) {
         queueEvent {
             sceneRenderer.selectObject(index)
@@ -555,6 +572,52 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         clearElementSelection()
     }
 
+
+    fun toProjectDocument(): ProjectDocument {
+        endTransform()
+        return ProjectDocument(
+            objects = objects.map { item ->
+                ProjectObject(
+                    name = item.name,
+                    mesh = item.editableMesh,
+                    x = item.x, y = item.y, z = item.z,
+                    rotationX = item.rotationX, rotationY = item.rotationY, rotationZ = item.rotationZ,
+                    scaleX = item.scaleX, scaleY = item.scaleY, scaleZ = item.scaleZ
+                )
+            },
+            selectedObjectIndex = if (objects.isEmpty()) 0 else selectedIndex
+        )
+    }
+
+    fun loadProject(document: ProjectDocument) {
+        objects.clear()
+        document.objects.forEach { saved ->
+            val item = SceneObject(
+                name = saved.name,
+                vertices = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder()).asFloatBuffer(),
+                vertexCount = 0,
+                editableMesh = saved.mesh,
+                x = saved.x, y = saved.y, z = saved.z,
+                rotationX = saved.rotationX, rotationY = saved.rotationY, rotationZ = saved.rotationZ,
+                scaleX = saved.scaleX, scaleY = saved.scaleY, scaleZ = saved.scaleZ
+            )
+            rebuildRenderMesh(item)
+            objects.add(item)
+        }
+        selectedIndex = if (objects.isEmpty()) 0 else document.selectedObjectIndex
+        selectedObjectIndices.clear()
+        if (objects.isNotEmpty()) selectedObjectIndices.add(selectedIndex)
+        undoHistory.clear()
+        redoHistory.clear()
+        gestureStart = null
+        geometryUndo.clear()
+        geometryRedo.clear()
+        clearElementSelection()
+    }
+
+    fun projectObjectNames(): List<String> = objects.map { it.name }
+
+    fun projectSelectedIndex(): Int = if (objects.isEmpty()) 0 else selectedIndex
 
     private var selectedElementMode = "Object"
     private var selectedVertexId: Int? = null
