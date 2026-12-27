@@ -32,6 +32,7 @@ object GlbExporter {
         val sceneNodes = JSONArray()
 
         project.objects.forEach { item ->
+            validateObject(item)
             val geometry = buildGeometry(item.mesh)
             if (geometry.indices.isEmpty()) return@forEach
 
@@ -126,6 +127,22 @@ object GlbExporter {
         output.put(binaryBytes)
         repeat(paddedBinLength - binaryBytes.size) { output.put(0) }
         return output.array()
+    }
+
+    private fun validateObject(item: ProjectObject) {
+        val transform = listOf(
+            item.x, item.y, item.z,
+            item.rotationX, item.rotationY, item.rotationZ,
+            item.scaleX, item.scaleY, item.scaleZ
+        )
+        require(transform.all { it.isFinite() }) {
+            "Object transform contains a non-finite value"
+        }
+        require(item.mesh.vertices.all { vertex ->
+            vertex.position.x.isFinite() && vertex.position.y.isFinite() && vertex.position.z.isFinite()
+        }) {
+            "Mesh contains a non-finite vertex position"
+        }
     }
 
     private fun buildGeometry(mesh: MeshData): Geometry {
