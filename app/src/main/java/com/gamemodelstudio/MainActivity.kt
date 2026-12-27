@@ -1,6 +1,10 @@
 package com.gamemodelstudio
 
 import android.os.Bundle
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
@@ -54,6 +58,7 @@ fun GameModelStudioApp() {
     var selectedObjectCount by remember { mutableIntStateOf(1) }
     var selectedObjectIndices by remember { mutableStateOf(setOf(0)) }
     var projectStatus by remember { mutableStateOf("هنوز پروژه‌ای ذخیره یا بارگذاری نشده است.") }
+    var textureStatus by remember { mutableStateOf("برای شیء انتخاب‌شده تصویر بافتی تعیین نشده است.") }
     val context = LocalContext.current
 
     val saveProjectLauncher = rememberLauncherForActivityResult(
@@ -95,6 +100,34 @@ fun GameModelStudioApp() {
                 } ?: run { projectStatus = "نمای سه‌بعدی هنوز آماده نیست." }
             }.onFailure { error ->
                 projectStatus = "بارگذاری پروژه ناموفق بود: ${error.message ?: "فایل نامعتبر"}"
+            }
+        }
+    }
+
+
+    val textureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                val source = context.contentResolver.openInputStream(uri) ?: error("تصویر قابل خواندن نیست")
+                val bitmap = source.use { BitmapFactory.decodeStream(it) } ?: error("فایل تصویر معتبر نیست")
+                val scale = minOf(1f, 1024f / maxOf(bitmap.width, bitmap.height).toFloat())
+                val resized = if (scale < 1f) Bitmap.createScaledBitmap(
+                    bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1),
+                    (bitmap.height * scale).toInt().coerceAtLeast(1), true
+                ) else bitmap
+                val bytes = ByteArrayOutputStream().use { output ->
+                    check(resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) { "فشرده‌سازی تصویر ناموفق بود" }
+                    output.toByteArray()
+                }
+                require(bytes.size <= 2 * 1024 * 1024) { "حجم تصویر فشرده‌شده بیش از ۲ مگابایت است" }
+                Base64.encodeToString(bytes, Base64.NO_WRAP)
+            }
+            result.onSuccess { encoded ->
+                previewView[0]?.setSelectedTexture(encoded) {
+                    textureStatus = "تصویر بافت فشرده و به پروژه پیوست شد."
+                } ?: run { textureStatus = "نمای سه‌بعدی هنوز آماده نیست." }
+            }.onFailure { error ->
+                textureStatus = "واردکردن تصویر ناموفق بود: ${error.message ?: "خطای نامشخص"}"
             }
         }
     }
@@ -457,6 +490,23 @@ fun GameModelStudioApp() {
                                 Text("ساخت UV خودکار برای شیء انتخاب‌شده")
                             }
                             Text(meshOperationStatus, color = Accent, fontSize = 12.sp)
+                        }
+                    }
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("بافت تصویری", color = Color.White)
+                            Text("تصویر PNG یا JPG انتخاب کنید. تصویر به JPEG فشرده و داخل فایل پروژه ذخیره می‌شود؛ محدودیت اندازه ۱۰۲۴ پیکسل و ۲ مگابایت.", color = Color.LightGray, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { textureLauncher.launch(arrayOf("image/png", "image/jpeg", "image/webp")) }, modifier = Modifier.weight(1f)) {
+                                    Text("واردکردن تصویر")
+                                }
+                                OutlinedButton(onClick = {
+                                    previewView[0]?.setSelectedTexture(null) { textureStatus = "بافت شیء انتخاب‌شده پاک شد." }
+                                }, modifier = Modifier.weight(1f)) { Text("حذف بافت") }
+                            }
+                            Text(textureStatus, color = Accent, fontSize = 11.sp)
                         }
                     }
                 }
