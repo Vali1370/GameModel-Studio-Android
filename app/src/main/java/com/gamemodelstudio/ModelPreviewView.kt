@@ -127,6 +127,14 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun generatePlanarUvs() {
+        queueEvent {
+            val result = sceneRenderer.generatePlanarUvs()
+            post { onMeshOperationResult?.invoke(result) }
+        }
+        requestRender()
+    }
+
     fun exportProject(callback: (ProjectDocument) -> Unit) {
         queueEvent {
             val document = sceneRenderer.toProjectDocument()
@@ -570,6 +578,15 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             selectedObjectIndices.add(index)
             clearElementSelection()
         }
+    }
+
+    fun generatePlanarUvs(): String {
+        val item = objects.getOrNull(selectedIndex) ?: return "ابتدا یک شیء انتخاب کنید"
+        val generated = runCatching { MeshOperations.generatePlanarUvs(item.editableMesh) }
+            .getOrElse { return "ساخت UV ناموفق بود: ${it.message ?: "خطای هندسه"}" }
+        saveGeometryUndo()
+        item.editableMesh = generated
+        return "UV خودکار برای ${generated.cornerUvs.size} گوشه از ${generated.faces.size} وجه ساخته شد"
     }
 
     fun setSelectedMaterial(preset: String) {
