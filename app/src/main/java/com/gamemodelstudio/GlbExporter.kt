@@ -28,6 +28,7 @@ object GlbExporter {
         val bufferViews = JSONArray()
         val accessors = JSONArray()
         val meshes = JSONArray()
+        val materials = JSONArray()
         val nodes = JSONArray()
         val sceneNodes = JSONArray()
 
@@ -69,13 +70,19 @@ object GlbExporter {
                 .put("count", geometry.indices.size).put("type", "SCALAR")
                 .put("min", JSONArray(listOf(0))).put("max", JSONArray(listOf(geometry.indices.maxOrNull() ?: 0))))
 
+            val materialIndex = materials.length()
+            materials.put(JSONObject().put("name", "${item.name} Material")
+                .put("pbrMetallicRoughness", JSONObject()
+                    .put("baseColorFactor", JSONArray(listOf(item.colorR, item.colorG, item.colorB, item.colorA)))
+                    .put("metallicFactor", item.metallic)
+                    .put("roughnessFactor", item.roughness)))
             val meshIndex = meshes.length()
             val primitive = JSONObject()
                 .put("attributes", JSONObject()
                     .put("POSITION", positionAccessor)
                     .put("NORMAL", normalAccessor))
                 .put("indices", indexAccessor)
-                .put("material", 0)
+                .put("material", materialIndex)
                 .put("mode", 4)
             meshes.put(JSONObject()
                 .put("name", item.name)
@@ -99,13 +106,7 @@ object GlbExporter {
             .put("scenes", JSONArray().put(JSONObject().put("nodes", sceneNodes)))
             .put("nodes", nodes)
             .put("meshes", meshes)
-            .put("materials", JSONArray().put(
-                JSONObject().put("name", "Studio Default")
-                    .put("pbrMetallicRoughness", JSONObject()
-                        .put("baseColorFactor", JSONArray(listOf(0.20, 0.78, 0.70, 1.0)))
-                        .put("metallicFactor", 0.0)
-                        .put("roughnessFactor", 0.82))
-            ))
+            .put("materials", materials)
             .put("accessors", accessors)
             .put("bufferViews", bufferViews)
             .put("buffers", JSONArray().put(JSONObject().put("byteLength", binaryBytes.size)))
@@ -137,6 +138,11 @@ object GlbExporter {
         )
         require(transform.all { it.isFinite() }) {
             "Object transform contains a non-finite value"
+        }
+        val material = listOf(item.colorR, item.colorG, item.colorB, item.colorA, item.metallic, item.roughness)
+        require(material.all { it.isFinite() } &&
+            listOf(item.colorR, item.colorG, item.colorB, item.colorA, item.metallic, item.roughness).all { it in 0f..1f }) {
+            "Object material values must be finite and between 0 and 1"
         }
         require(item.mesh.vertices.all { vertex ->
             vertex.position.x.isFinite() && vertex.position.y.isFinite() && vertex.position.z.isFinite()
