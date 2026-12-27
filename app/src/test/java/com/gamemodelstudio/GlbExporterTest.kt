@@ -89,4 +89,36 @@ class GlbExporterTest {
             GlbExporter.export(ProjectDocument(listOf(item)))
         }
     }
+
+    @Test fun exportsSeparatePbrMaterialsForEachObject() {
+        val project = ProjectDocument(listOf(
+            ProjectObject("Red", MeshPrimitiveFactory.create("Cube"),
+                colorR = 0.9f, colorG = 0.1f, colorB = 0.2f, metallic = 0.7f, roughness = 0.25f),
+            ProjectObject("Blue", MeshPrimitiveFactory.create("Cube"),
+                colorR = 0.1f, colorG = 0.2f, colorB = 0.9f, metallic = 0.1f, roughness = 0.8f)
+        ))
+        val glb = GlbExporter.export(project)
+        val buffer = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.position(12)
+        val jsonLength = buffer.int
+        buffer.int
+        val bytes = ByteArray(jsonLength)
+        buffer.get(bytes)
+        val root = JSONObject(String(bytes, Charsets.UTF_8).trimEnd(' '))
+        val materials = root.getJSONArray("materials")
+        assertEquals(2, materials.length())
+        assertEquals(0.9, materials.getJSONObject(0).getJSONObject("pbrMetallicRoughness")
+            .getJSONArray("baseColorFactor").getDouble(0), 0.0001)
+        assertEquals(0.25, materials.getJSONObject(0).getJSONObject("pbrMetallicRoughness")
+            .getDouble("roughnessFactor"), 0.0001)
+        assertEquals(1, root.getJSONArray("meshes").getJSONObject(1)
+            .getJSONArray("primitives").getJSONObject(0).getInt("material"))
+    }
+
+    @Test fun rejectsOutOfRangeMaterialValues() {
+        val item = ProjectObject("Bad material", MeshPrimitiveFactory.create("Cube"), colorR = 1.5f)
+        assertThrows(IllegalArgumentException::class.java) {
+            GlbExporter.export(ProjectDocument(listOf(item)))
+        }
+    }
 }
