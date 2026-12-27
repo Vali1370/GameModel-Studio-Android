@@ -451,6 +451,18 @@ fun GameModelStudioApp() {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("نقشه UV مدل", color = Color.White)
+                            Text("برای هر وجه یک جزیره UV مستقل و مسطح در محدوده ۰ تا ۱ ساخته می‌شود. این عملیات از بازگشت/تکرار هندسه نیز پشتیبانی می‌کند.", color = Color.LightGray, fontSize = 11.sp)
+                            Button(onClick = { previewView[0]?.generatePlanarUvs() }, modifier = Modifier.fillMaxWidth()) {
+                                Text("ساخت UV خودکار برای شیء انتخاب‌شده")
+                            }
+                            Text(meshOperationStatus, color = Accent, fontSize = 12.sp)
+                        }
+                    }
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("مواد و ظاهر شیء انتخاب‌شده", color = Color.White)
                             Text("رنگ و ویژگی‌های PBR برای هر شیء جداگانه ذخیره و در خروجی GLB صادر می‌شوند.", color = Color.LightGray, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
