@@ -36,6 +36,28 @@ class MeshTopologyTest {
         assertEquals(setOf(1, 2), topology.edgeToFaces.getValue(MeshEdge.of(1, 3)))
     }
 
+    @Test fun cornerUvAllowsDifferentCoordinatesForSharedVertexAcrossFaces() {
+        val mesh = MeshData(
+            listOf(MeshVertex(1, MeshVec3(0f,0f,0f)), MeshVertex(2, MeshVec3(1f,0f,0f)),
+                MeshVertex(3, MeshVec3(1f,1f,0f)), MeshVertex(4, MeshVec3(0f,1f,0f))),
+            listOf(MeshFace(10, listOf(1,2,3)), MeshFace(11, listOf(1,3,4))),
+            listOf(MeshCornerUv(10, 1, 0f, 0f), MeshCornerUv(11, 1, 0.5f, 0.5f))
+        )
+        assertEquals(2, mesh.cornerUvs.count { it.vertexId == 1 })
+    }
+
+    @Test fun invalidCornerUvReferencesAreRejected() {
+        val vertices = listOf(MeshVertex(1, MeshVec3(0f,0f,0f)), MeshVertex(2, MeshVec3(1f,0f,0f)),
+            MeshVertex(3, MeshVec3(0f,1f,0f)))
+        val faces = listOf(MeshFace(7, listOf(1,2,3)))
+        assertThrows(IllegalArgumentException::class.java) {
+            MeshData(vertices, faces, listOf(MeshCornerUv(99, 1, 0f, 0f)))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            MeshData(vertices, faces, listOf(MeshCornerUv(7, 1, Float.NaN, 0f)))
+        }
+    }
+
     @Test fun missingVertexReferenceIsRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             MeshData(listOf(MeshVertex(1, MeshVec3(0f, 0f, 0f))), listOf(MeshFace(1, listOf(1, 2, 3))))
