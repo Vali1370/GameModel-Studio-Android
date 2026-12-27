@@ -5,6 +5,9 @@ data class MeshVec3(val x: Float, val y: Float, val z: Float)
 data class MeshVertex(val id: Int, val position: MeshVec3)
 data class MeshFace(val id: Int, val vertexIds: List<Int>)
 
+/** Per-face-corner UVs allow shared vertices to use different coordinates at texture seams. */
+data class MeshCornerUv(val faceId: Int, val vertexId: Int, val u: Float, val v: Float)
+
 data class MeshEdge private constructor(val firstVertexId: Int, val secondVertexId: Int) {
     companion object {
         fun of(a: Int, b: Int): MeshEdge {
@@ -14,9 +17,14 @@ data class MeshEdge private constructor(val firstVertexId: Int, val secondVertex
     }
 }
 
-class MeshData(vertices: List<MeshVertex>, faces: List<MeshFace>) {
+class MeshData(
+    vertices: List<MeshVertex>,
+    faces: List<MeshFace>,
+    cornerUvs: List<MeshCornerUv> = emptyList()
+) {
     val vertices: List<MeshVertex> = vertices.toList()
     val faces: List<MeshFace> = faces.map { it.copy(vertexIds = it.vertexIds.toList()) }
+    val cornerUvs: List<MeshCornerUv> = cornerUvs.toList()
     private val vertexIds: Set<Int>
 
     init {
@@ -27,6 +35,15 @@ class MeshData(vertices: List<MeshVertex>, faces: List<MeshFace>) {
             require(face.vertexIds.size >= 3) { "A face must contain at least three vertices" }
             require(face.vertexIds.distinct().size == face.vertexIds.size) { "A face cannot repeat a vertex" }
             require(face.vertexIds.all { it in vertexIds }) { "Face references a missing vertex" }
+        }
+        val facesById = this.faces.associateBy { it.id }
+        require(this.cornerUvs.map { it.faceId to it.vertexId }.distinct().size == this.cornerUvs.size) {
+            "A face corner can have only one UV coordinate"
+        }
+        this.cornerUvs.forEach { uv ->
+            val face = facesById[uv.faceId] ?: throw IllegalArgumentException("UV references a missing face")
+            require(uv.vertexId in face.vertexIds) { "UV vertex is not a corner of its face" }
+            require(uv.u.isFinite() && uv.v.isFinite()) { "UV coordinates must be finite" }
         }
     }
 }
