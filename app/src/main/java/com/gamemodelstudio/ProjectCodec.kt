@@ -21,7 +21,8 @@ data class ProjectObject(
     val colorB: Float = 0.70f,
     val colorA: Float = 1f,
     val metallic: Float = 0f,
-    val roughness: Float = 0.82f
+    val roughness: Float = 0.82f,
+    val textureData: String? = null
 )
 
 data class ProjectDocument(
@@ -71,6 +72,7 @@ object ProjectCodec {
                 .put("colorR", item.colorR).put("colorG", item.colorG)
                 .put("colorB", item.colorB).put("colorA", item.colorA)
                 .put("metallic", item.metallic).put("roughness", item.roughness)
+                .put("textureData", item.textureData)
             objects.put(JSONObject()
                 .put("name", item.name)
                 .put("transform", transform)
@@ -143,7 +145,8 @@ object ProjectCodec {
                 colorB = transform.optFiniteFloat("colorB", 0.70f),
                 colorA = transform.optFiniteFloat("colorA", 1f),
                 metallic = transform.optFiniteFloat("metallic", 0f),
-                roughness = transform.optFiniteFloat("roughness", 0.82f)
+                roughness = transform.optFiniteFloat("roughness", 0.82f),
+                textureData = transform.optString("textureData").takeIf { it.isNotBlank() }
             ))
         }
         val selected = root.optInt("selectedObjectIndex", 0)
