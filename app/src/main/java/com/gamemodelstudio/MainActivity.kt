@@ -98,6 +98,25 @@ fun GameModelStudioApp() {
         }
     }
 
+    val exportGlbLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("model/gltf-binary")
+    ) { uri ->
+        if (uri != null) {
+            previewView[0]?.exportProject { document ->
+                val result = runCatching {
+                    val bytes = GlbExporter.export(document)
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: error("امکان ایجاد فایل GLB وجود ندارد")
+                    output.use { it.write(bytes) }
+                }
+                projectStatus = result.fold(
+                    onSuccess = { "خروجی GLB با موفقیت ذخیره شد؛ آماده ورود به Godot است." },
+                    onFailure = { "ساخت GLB ناموفق بود: ${it.message ?: "خطای ناشناخته"}" }
+                )
+            } ?: run { projectStatus = "نمای سه‌بعدی هنوز آماده نیست." }
+        }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = StudioBg, surface = Panel)) {
         Scaffold(
             containerColor = StudioBg,
@@ -110,7 +129,7 @@ fun GameModelStudioApp() {
                         }
                     },
                     actions = {
-                        IconButton(onClick = { selectedTool = "خروجی GLB" }) {
+                        IconButton(onClick = { exportGlbLauncher.launch("GameModelStudio.glb") }) {
                             Icon(Icons.Default.FileDownload, contentDescription = "Export")
                         }
                     },
@@ -429,10 +448,10 @@ fun GameModelStudioApp() {
                     }
                 }
                 item {
-                    Button(onClick = { selectedTool = "خروجی GLB" }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { exportGlbLauncher.launch("GameModelStudio.glb") }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.FileDownload, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("آماده‌سازی خروجی برای Godot")
+                        Text("خروجی واقعی GLB برای Godot")
                     }
                     Text("بخش انتخاب‌شده: $selectedTool", color = Color.Gray, fontSize = 11.sp)
                 }
