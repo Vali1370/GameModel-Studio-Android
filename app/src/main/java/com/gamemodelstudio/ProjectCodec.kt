@@ -49,7 +49,7 @@ object ProjectCodec {
             val faces = JSONArray()
             item.mesh.faces.forEach { face ->
                 val ids = JSONArray()
-                face.vertexIds.forEach(ids::put)
+                face.vertexIds.forEach { ids.put(it) }
                 faces.put(JSONObject().put("id", face.id).put("vertices", ids))
             }
             val transform = JSONObject()
