@@ -13,7 +13,9 @@ class ProjectCodecTest {
                     name = "Edited Cube", mesh = mesh,
                     x = 1.25f, y = -2f, z = 0.5f,
                     rotationX = 12f, rotationY = 45f, rotationZ = -8f,
-                    scaleX = 1.2f, scaleY = 0.8f, scaleZ = 1.1f
+                    scaleX = 1.2f, scaleY = 0.8f, scaleZ = 1.1f,
+                    colorR = 0.91f, colorG = 0.22f, colorB = 0.34f,
+                    metallic = 0.75f, roughness = 0.31f
                 ),
                 ProjectObject("Empty", MeshData(emptyList(), emptyList()))
             ),
@@ -32,6 +34,11 @@ class ProjectCodecTest {
         assertEquals(original.y, restored.y, 0f)
         assertEquals(original.rotationY, restored.rotationY, 0f)
         assertEquals(original.scaleX, restored.scaleX, 0f)
+        assertEquals(original.colorR, restored.colorR, 0f)
+        assertEquals(original.colorG, restored.colorG, 0f)
+        assertEquals(original.colorB, restored.colorB, 0f)
+        assertEquals(original.metallic, restored.metallic, 0f)
+        assertEquals(original.roughness, restored.roughness, 0f)
         MeshTopology(restored.mesh)
     }
 
