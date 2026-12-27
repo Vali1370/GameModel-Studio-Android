@@ -145,3 +145,50 @@ class MeshOperationsTest {
         MeshTopology(edited)
     }
 }
+
+
+class MeshTriangulatorTest {
+    private fun polygon(points: List<MeshVec3>, reverse: Boolean = false): Pair<MeshFace, Map<Int, MeshVertex>> {
+        val ids = points.indices.map { it + 1 }.let { if (reverse) it.reversed() else it }
+        val vertices = points.mapIndexed { index, point -> MeshVertex(index + 1, point) }.associateBy { it.id }
+        return MeshFace(1, ids) to vertices
+    }
+
+    private fun triangleArea2D(triangle: MeshTriangle): Float {
+        val abx = triangle.b.x - triangle.a.x
+        val aby = triangle.b.y - triangle.a.y
+        val acx = triangle.c.x - triangle.a.x
+        val acy = triangle.c.y - triangle.a.y
+        return kotlin.math.abs(abx * acy - aby * acx) * 0.5f
+    }
+
+    @Test fun concavePolygonIsTriangulatedWithoutAreaLoss() {
+        val (face, vertices) = polygon(listOf(
+            MeshVec3(0f, 0f, 0f), MeshVec3(2f, 0f, 0f),
+            MeshVec3(2f, 2f, 0f), MeshVec3(1f, 1f, 0f),
+            MeshVec3(0f, 2f, 0f)
+        ))
+        val triangles = MeshTriangulator.triangulate(face, vertices)
+        assertEquals(3, triangles.size)
+        assertEquals(3f, triangles.sumOf { triangleArea2D(it).toDouble() }.toFloat(), 0.0001f)
+    }
+
+    @Test fun reversedWindingStillTriangulatesConcavePolygon() {
+        val (face, vertices) = polygon(listOf(
+            MeshVec3(0f, 0f, 0f), MeshVec3(2f, 0f, 0f),
+            MeshVec3(2f, 2f, 0f), MeshVec3(1f, 1f, 0f),
+            MeshVec3(0f, 2f, 0f)
+        ), reverse = true)
+        val triangles = MeshTriangulator.triangulate(face, vertices)
+        assertEquals(3, triangles.size)
+        assertEquals(3f, triangles.sumOf { triangleArea2D(it).toDouble() }.toFloat(), 0.0001f)
+    }
+
+    @Test fun convexQuadProducesTwoTriangles() {
+        val (face, vertices) = polygon(listOf(
+            MeshVec3(0f, 0f, 0f), MeshVec3(1f, 0f, 0f),
+            MeshVec3(1f, 1f, 0f), MeshVec3(0f, 1f, 0f)
+        ))
+        assertEquals(2, MeshTriangulator.triangulate(face, vertices).size)
+    }
+}
