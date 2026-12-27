@@ -15,7 +15,13 @@ data class ProjectObject(
     val rotationZ: Float = 0f,
     val scaleX: Float = 1f,
     val scaleY: Float = 1f,
-    val scaleZ: Float = 1f
+    val scaleZ: Float = 1f,
+    val colorR: Float = 0.20f,
+    val colorG: Float = 0.78f,
+    val colorB: Float = 0.70f,
+    val colorA: Float = 1f,
+    val metallic: Float = 0f,
+    val roughness: Float = 0.82f
 )
 
 data class ProjectDocument(
@@ -57,6 +63,9 @@ object ProjectCodec {
                 .put("rotationX", item.rotationX).put("rotationY", item.rotationY)
                 .put("rotationZ", item.rotationZ)
                 .put("scaleX", item.scaleX).put("scaleY", item.scaleY).put("scaleZ", item.scaleZ)
+                .put("colorR", item.colorR).put("colorG", item.colorG)
+                .put("colorB", item.colorB).put("colorA", item.colorA)
+                .put("metallic", item.metallic).put("roughness", item.roughness)
             objects.put(JSONObject()
                 .put("name", item.name)
                 .put("transform", transform)
@@ -111,7 +120,13 @@ object ProjectCodec {
                 rotationZ = transform.getFiniteFloat("rotationZ"),
                 scaleX = transform.getFiniteFloat("scaleX"),
                 scaleY = transform.getFiniteFloat("scaleY"),
-                scaleZ = transform.getFiniteFloat("scaleZ")
+                scaleZ = transform.getFiniteFloat("scaleZ"),
+                colorR = transform.optFiniteFloat("colorR", 0.20f),
+                colorG = transform.optFiniteFloat("colorG", 0.78f),
+                colorB = transform.optFiniteFloat("colorB", 0.70f),
+                colorA = transform.optFiniteFloat("colorA", 1f),
+                metallic = transform.optFiniteFloat("metallic", 0f),
+                roughness = transform.optFiniteFloat("roughness", 0.82f)
             ))
         }
         val selected = root.optInt("selectedObjectIndex", 0)
@@ -120,6 +135,9 @@ object ProjectCodec {
         }
         return ProjectDocument(objects, if (objects.isEmpty()) 0 else selected)
     }
+
+    private fun JSONObject.optFiniteFloat(key: String, fallback: Float): Float =
+        if (has(key)) getFiniteFloat(key) else fallback
 
     private fun JSONObject.getFiniteFloat(key: String): Float {
         val value = getDouble(key)
