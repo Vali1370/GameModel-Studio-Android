@@ -113,6 +113,21 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         return kotlin.math.sqrt(dx * dx + dy * dy)
     }
 
+    fun setSelectedMaterial(preset: String) {
+        val item = objects.getOrNull(selectedIndex) ?: return
+        val material = when (preset) {
+            "قرمز" -> floatArrayOf(0.82f, 0.18f, 0.16f, 0.05f, 0.72f)
+            "آبی" -> floatArrayOf(0.12f, 0.38f, 0.88f, 0.12f, 0.48f)
+            "طلایی" -> floatArrayOf(0.92f, 0.62f, 0.12f, 0.82f, 0.28f)
+            "فلزی" -> floatArrayOf(0.58f, 0.64f, 0.70f, 0.92f, 0.22f)
+            "سبز" -> floatArrayOf(0.16f, 0.72f, 0.34f, 0.08f, 0.66f)
+            else -> floatArrayOf(0.20f, 0.78f, 0.70f, 0f, 0.82f)
+        }
+        item.colorR = material[0]; item.colorG = material[1]; item.colorB = material[2]
+        item.colorA = 1f; item.metallic = material[3]; item.roughness = material[4]
+        rebuildRenderMesh(item)
+    }
+
     fun addPrimitive(shape: String) {
         queueEvent { sceneRenderer.addPrimitive(shape) }
         requestRender()
@@ -120,6 +135,11 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
 
     fun setTool(tool: String) {
         queueEvent { sceneRenderer.setTool(tool) }
+    }
+
+    fun setSelectedMaterial(preset: String) {
+        queueEvent { sceneRenderer.setSelectedMaterial(preset) }
+        requestRender()
     }
 
     fun exportProject(callback: (ProjectDocument) -> Unit) {
@@ -273,7 +293,13 @@ private data class SceneObject(
     var rotationZ: Float = 0f,
     var scaleX: Float = 1f,
     var scaleY: Float = 1f,
-    var scaleZ: Float = 1f
+    var scaleZ: Float = 1f,
+    var colorR: Float = 0.20f,
+    var colorG: Float = 0.78f,
+    var colorB: Float = 0.70f,
+    var colorA: Float = 1f,
+    var metallic: Float = 0f,
+    var roughness: Float = 0.82f
 )
 
 private data class ObjectTransform(
@@ -405,13 +431,18 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         val colors = mutableListOf<FloatArray>()
         val byId = item.editableMesh.vertices.associateBy { it.id }
         val palette = listOf(
-            floatArrayOf(.20f,.82f,.75f), floatArrayOf(.12f,.52f,.58f),
-            floatArrayOf(.28f,.90f,.80f), floatArrayOf(.10f,.42f,.48f),
-            floatArrayOf(.18f,.68f,.72f), floatArrayOf(.34f,.76f,.86f)
+            floatArrayOf(.82f,1.05f,1.07f), floatArrayOf(.60f,.67f,.83f),
+            floatArrayOf(1.12f,1.15f,1.14f), floatArrayOf(.52f,.54f,.69f),
+            floatArrayOf(.90f,.87f,1.03f), floatArrayOf(1.10f,.97f,1.12f)
         )
         item.editableMesh.faces.forEachIndexed { index, face ->
             val points = face.vertexIds.map { byId.getValue(it).position }
-            val shade = palette[index % palette.size]
+            val tint = palette[index % palette.size]
+            val shade = floatArrayOf(
+                (item.colorR * tint[0]).coerceIn(0f, 1f),
+                (item.colorG * tint[1]).coerceIn(0f, 1f),
+                (item.colorB * tint[2]).coerceIn(0f, 1f)
+            )
             MeshTriangulator.triangulate(face, byId).forEach { triangle ->
                 val a = triangle.a; val b = triangle.b; val c = triangle.c
                 triangles.add(floatArrayOf(a.x,a.y,a.z, b.x,b.y,b.z, c.x,c.y,c.z))
@@ -582,7 +613,9 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                     mesh = item.editableMesh,
                     x = item.x, y = item.y, z = item.z,
                     rotationX = item.rotationX, rotationY = item.rotationY, rotationZ = item.rotationZ,
-                    scaleX = item.scaleX, scaleY = item.scaleY, scaleZ = item.scaleZ
+                    scaleX = item.scaleX, scaleY = item.scaleY, scaleZ = item.scaleZ,
+                    colorR = item.colorR, colorG = item.colorG, colorB = item.colorB, colorA = item.colorA,
+                    metallic = item.metallic, roughness = item.roughness
                 )
             },
             selectedObjectIndex = if (objects.isEmpty()) 0 else selectedIndex
@@ -599,7 +632,9 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                 editableMesh = saved.mesh,
                 x = saved.x, y = saved.y, z = saved.z,
                 rotationX = saved.rotationX, rotationY = saved.rotationY, rotationZ = saved.rotationZ,
-                scaleX = saved.scaleX, scaleY = saved.scaleY, scaleZ = saved.scaleZ
+                scaleX = saved.scaleX, scaleY = saved.scaleY, scaleZ = saved.scaleZ,
+                colorR = saved.colorR, colorG = saved.colorG, colorB = saved.colorB, colorA = saved.colorA,
+                metallic = saved.metallic, roughness = saved.roughness
             )
             rebuildRenderMesh(item)
             objects.add(item)
