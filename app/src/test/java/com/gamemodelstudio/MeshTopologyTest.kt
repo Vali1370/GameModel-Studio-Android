@@ -168,6 +168,32 @@ class MeshOperationsTest {
     }
 }
 
+    @Test fun planarUvGenerationCreatesNormalizedIndependentIslandForEveryFace() {
+        val source = MeshPrimitiveFactory.create("Cube")
+        val mapped = MeshOperations.generatePlanarUvs(source)
+        assertEquals(source.faces.sumOf { it.vertexIds.size }, mapped.cornerUvs.size)
+        mapped.faces.forEach { face ->
+            val uvs = mapped.cornerUvs.filter { it.faceId == face.id }
+            assertEquals(face.vertexIds.size, uvs.size)
+            assertEquals(0f, uvs.minOf { it.u }, 0.0001f)
+            assertEquals(1f, uvs.maxOf { it.u }, 0.0001f)
+            assertEquals(0f, uvs.minOf { it.v }, 0.0001f)
+            assertEquals(1f, uvs.maxOf { it.v }, 0.0001f)
+        }
+        assertEquals(0, source.cornerUvs.size)
+    }
+
+    @Test fun planarUvGenerationHandlesTriangleAndDegenerateProjectionSafely() {
+        val mesh = MeshData(
+            listOf(MeshVertex(1, MeshVec3(0f,0f,0f)), MeshVertex(2, MeshVec3(1f,0f,0f)),
+                MeshVertex(3, MeshVec3(2f,0f,0f))),
+            listOf(MeshFace(5, listOf(1,2,3)))
+        )
+        val mapped = MeshOperations.generatePlanarUvs(mesh)
+        assertEquals(3, mapped.cornerUvs.size)
+        assert(mapped.cornerUvs.all { it.u.isFinite() && it.v.isFinite() })
+    }
+}
 
 class MeshTriangulatorTest {
     private fun polygon(points: List<MeshVec3>, reverse: Boolean = false): Pair<MeshFace, Map<Int, MeshVertex>> {
