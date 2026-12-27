@@ -58,6 +58,11 @@ object ProjectCodec {
                 face.vertexIds.forEach { ids.put(it) }
                 faces.put(JSONObject().put("id", face.id).put("vertices", ids))
             }
+            val cornerUvs = JSONArray()
+            item.mesh.cornerUvs.forEach { uv ->
+                cornerUvs.put(JSONObject().put("faceId", uv.faceId).put("vertexId", uv.vertexId)
+                    .put("u", uv.u).put("v", uv.v))
+            }
             val transform = JSONObject()
                 .put("x", item.x).put("y", item.y).put("z", item.z)
                 .put("rotationX", item.rotationX).put("rotationY", item.rotationY)
@@ -70,7 +75,8 @@ object ProjectCodec {
                 .put("name", item.name)
                 .put("transform", transform)
                 .put("vertices", vertices)
-                .put("faces", faces))
+                .put("faces", faces)
+                .put("cornerUvs", cornerUvs))
         }
         root.put("objects", objects)
         return root.toString(2)
@@ -108,7 +114,18 @@ object ProjectCodec {
                 for (idIndex in 0 until idsJson.length()) ids.add(idsJson.getInt(idIndex))
                 faces.add(MeshFace(face.getInt("id"), ids))
             }
-            val mesh = MeshData(vertices, faces)
+            val cornerUvsJson = value.optJSONArray("cornerUvs")
+            val cornerUvs = ArrayList<MeshCornerUv>(cornerUvsJson?.length() ?: 0)
+            if (cornerUvsJson != null) {
+                for (u in 0 until cornerUvsJson.length()) {
+                    val uv = cornerUvsJson.getJSONObject(u)
+                    cornerUvs.add(MeshCornerUv(
+                        uv.getInt("faceId"), uv.getInt("vertexId"),
+                        uv.getFiniteFloat("u"), uv.getFiniteFloat("v")
+                    ))
+                }
+            }
+            val mesh = MeshData(vertices, faces, cornerUvs)
             objects.add(ProjectObject(
                 name = value.getString("name"),
                 mesh = mesh,
