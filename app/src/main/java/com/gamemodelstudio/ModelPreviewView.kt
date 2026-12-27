@@ -395,9 +395,9 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         item.editableMesh.faces.forEachIndexed { index, face ->
             val points = face.vertexIds.map { byId.getValue(it).position }
             val shade = palette[index % palette.size]
-            for (i in 1 until points.lastIndex) {
-                val a = points[0]; val b = points[i]; val d = points[i + 1]
-                triangles.add(floatArrayOf(a.x,a.y,a.z, b.x,b.y,b.z, d.x,d.y,d.z))
+            MeshTriangulator.triangulate(face, byId).forEach { triangle ->
+                val a = triangle.a; val b = triangle.b; val c = triangle.c
+                triangles.add(floatArrayOf(a.x,a.y,a.z, b.x,b.y,b.z, c.x,c.y,c.z))
                 colors.add(shade)
             }
         }
