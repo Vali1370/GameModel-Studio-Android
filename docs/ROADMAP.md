@@ -23,6 +23,7 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 - [x] Visible vertex marker, selected edge line and selected face outline overlays
 - [x] Multi-select objects from the scene list or viewport, with group move/rotate/scale and transform undo/redo
 - [x] Connect mesh operations to editor controls, viewport mesh rebuild and geometry undo/redo
+- [x] Replace fan triangulation with winding-aware ear clipping for concave polygon faces (unit tests added)
 - [x] Multi-select vertices, edges and faces with viewport highlighting
 - [x] Merge selected vertices and delete selected faces with orphan-vertex cleanup
 - [x] Core non-destructive mesh algorithms: face extrude, face inset, manifold edge bevel and vertex merge (unit tests added)
