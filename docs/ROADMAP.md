@@ -37,7 +37,8 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 - [x] Android document-picker workflow for saving and opening editable scene projects
 - [ ] Collision helpers
 - [x] Binary glTF 2.0 (.glb) export with triangulated geometry, flat normals, PBR default material and preserved object transforms
-- [ ] Import exported GLB into Godot and validate materials, orientation and scale in-engine
+- [ ] Import exported GLB into Godot and validate materials, orientation and scale in-engine (manual validation still pending; see [GODOT_IMPORT.md](GODOT_IMPORT.md))
+- [x] Reject non-finite vertex coordinates and object transforms during GLB export
 
 ## Phase 4 — Advanced tools
 - [ ] Skeleton and animation timeline
