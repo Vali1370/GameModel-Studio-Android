@@ -1,0 +1,131 @@
+package com.gamemodelstudio
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Serializable, renderer-independent representation of a complete editable scene. */
+data class ProjectObject(
+    val name: String,
+    val mesh: MeshData,
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val z: Float = 0f,
+    val rotationX: Float = 0f,
+    val rotationY: Float = 0f,
+    val rotationZ: Float = 0f,
+    val scaleX: Float = 1f,
+    val scaleY: Float = 1f,
+    val scaleZ: Float = 1f
+)
+
+data class ProjectDocument(
+    val objects: List<ProjectObject>,
+    val selectedObjectIndex: Int = 0
+)
+
+/** Versioned JSON codec. It deliberately contains no Android or renderer dependencies. */
+object ProjectCodec {
+    const val FORMAT = "gamemodelstudio"
+    const val CURRENT_VERSION = 1
+
+    fun encode(project: ProjectDocument): String {
+        require(project.selectedObjectIndex in 0..project.objects.lastIndex || project.objects.isEmpty()) {
+            "Selected object index is outside the scene"
+        }
+        val root = JSONObject()
+            .put("format", FORMAT)
+            .put("version", CURRENT_VERSION)
+            .put("selectedObjectIndex", project.selectedObjectIndex)
+        val objects = JSONArray()
+        project.objects.forEach { item ->
+            val vertices = JSONArray()
+            item.mesh.vertices.forEach { vertex ->
+                vertices.put(JSONObject()
+                    .put("id", vertex.id)
+                    .put("x", vertex.position.x)
+                    .put("y", vertex.position.y)
+                    .put("z", vertex.position.z))
+            }
+            val faces = JSONArray()
+            item.mesh.faces.forEach { face ->
+                val ids = JSONArray()
+                face.vertexIds.forEach(ids::put)
+                faces.put(JSONObject().put("id", face.id).put("vertices", ids))
+            }
+            val transform = JSONObject()
+                .put("x", item.x).put("y", item.y).put("z", item.z)
+                .put("rotationX", item.rotationX).put("rotationY", item.rotationY)
+                .put("rotationZ", item.rotationZ)
+                .put("scaleX", item.scaleX).put("scaleY", item.scaleY).put("scaleZ", item.scaleZ)
+            objects.put(JSONObject()
+                .put("name", item.name)
+                .put("transform", transform)
+                .put("vertices", vertices)
+                .put("faces", faces))
+        }
+        root.put("objects", objects)
+        return root.toString(2)
+    }
+
+    fun decode(source: String): ProjectDocument {
+        val root = JSONObject(source)
+        require(root.getString("format") == FORMAT) { "Not a GameModel Studio project" }
+        val version = root.getInt("version")
+        require(version == CURRENT_VERSION) { "Unsupported project version: $version" }
+        val array = root.getJSONArray("objects")
+        val objects = ArrayList<ProjectObject>(array.length())
+        for (i in 0 until array.length()) {
+            val value = array.getJSONObject(i)
+            val transform = value.getJSONObject("transform")
+            val verticesJson = value.getJSONArray("vertices")
+            val vertices = ArrayList<MeshVertex>(verticesJson.length())
+            for (v in 0 until verticesJson.length()) {
+                val vertex = verticesJson.getJSONObject(v)
+                vertices.add(MeshVertex(
+                    vertex.getInt("id"),
+                    MeshVec3(
+                        vertex.getFiniteFloat("x"),
+                        vertex.getFiniteFloat("y"),
+                        vertex.getFiniteFloat("z")
+                    )
+                ))
+            }
+            val facesJson = value.getJSONArray("faces")
+            val faces = ArrayList<MeshFace>(facesJson.length())
+            for (f in 0 until facesJson.length()) {
+                val face = facesJson.getJSONObject(f)
+                val idsJson = face.getJSONArray("vertices")
+                val ids = ArrayList<Int>(idsJson.length())
+                for (idIndex in 0 until idsJson.length()) ids.add(idsJson.getInt(idIndex))
+                faces.add(MeshFace(face.getInt("id"), ids))
+            }
+            val mesh = MeshData(vertices, faces)
+            objects.add(ProjectObject(
+                name = value.getString("name"),
+                mesh = mesh,
+                x = transform.getFiniteFloat("x"),
+                y = transform.getFiniteFloat("y"),
+                z = transform.getFiniteFloat("z"),
+                rotationX = transform.getFiniteFloat("rotationX"),
+                rotationY = transform.getFiniteFloat("rotationY"),
+                rotationZ = transform.getFiniteFloat("rotationZ"),
+                scaleX = transform.getFiniteFloat("scaleX"),
+                scaleY = transform.getFiniteFloat("scaleY"),
+                scaleZ = transform.getFiniteFloat("scaleZ")
+            ))
+        }
+        val selected = root.optInt("selectedObjectIndex", 0)
+        require(selected in 0..objects.lastIndex || objects.isEmpty()) {
+            "Selected object index is outside the scene"
+        }
+        return ProjectDocument(objects, if (objects.isEmpty()) 0 else selected)
+    }
+
+    private fun JSONObject.getFiniteFloat(key: String): Float {
+        val value = getDouble(key)
+        require(value.isFinite() && value in -Float.MAX_VALUE.toDouble()..Float.MAX_VALUE.toDouble()) {
+            "Invalid numeric value for $key"
+        }
+        return value.toFloat()
+    }
+}
