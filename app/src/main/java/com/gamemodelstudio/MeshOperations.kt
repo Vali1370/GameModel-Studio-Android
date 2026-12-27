@@ -7,6 +7,51 @@ import kotlin.math.sqrt
  * instance and leaves the source mesh untouched.
  */
 object MeshOperations {
+    /**
+     * Creates independent planar UV islands for every polygon face.
+     * Each face is projected along its dominant normal axis and normalized to [0, 1].
+     */
+    fun generatePlanarUvs(mesh: MeshData): MeshData {
+        val byId = mesh.vertices.associateBy { it.id }
+        val generated = mutableListOf<MeshCornerUv>()
+        mesh.faces.forEach { face ->
+            val points = face.vertexIds.map { byId.getValue(it).position }
+            var nx = 0f; var ny = 0f; var nz = 0f
+            points.indices.forEach { index ->
+                val current = points[index]
+                val next = points[(index + 1) % points.size]
+                nx += (current.y - next.y) * (current.z + next.z)
+                ny += (current.z - next.z) * (current.x + next.x)
+                nz += (current.x - next.x) * (current.y + next.y)
+            }
+            val absX = kotlin.math.abs(nx)
+            val absY = kotlin.math.abs(ny)
+            val absZ = kotlin.math.abs(nz)
+            val projected = points.map { point ->
+                when {
+                    absX >= absY && absX >= absZ -> point.y to point.z
+                    absY >= absZ -> point.x to point.z
+                    else -> point.x to point.y
+                }
+            }
+            val minU = projected.minOf { it.first }
+            val maxU = projected.maxOf { it.first }
+            val minV = projected.minOf { it.second }
+            val maxV = projected.maxOf { it.second }
+            val spanU = (maxU - minU).coerceAtLeast(0.000001f)
+            val spanV = (maxV - minV).coerceAtLeast(0.000001f)
+            face.vertexIds.forEachIndexed { index, vertexId ->
+                val point = projected[index]
+                generated += MeshCornerUv(
+                    face.id, vertexId,
+                    ((point.first - minU) / spanU).coerceIn(0f, 1f),
+                    ((point.second - minV) / spanV).coerceIn(0f, 1f)
+                )
+            }
+        }
+        return MeshData(mesh.vertices, mesh.faces, generated)
+    }
+
     fun extrudeFace(mesh: MeshData, faceId: Int, distance: Float): MeshData {
         require(distance.isFinite() && distance != 0f) { "Extrusion distance must be finite and non-zero" }
         val face = mesh.faces.firstOrNull { it.id == faceId } ?: error("Face $faceId was not found")
