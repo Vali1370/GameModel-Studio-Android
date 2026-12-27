@@ -33,7 +33,7 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 
 ## Phase 3 — Game asset pipeline
 - [x] Per-object base color, metallic and roughness presets with project save/load and independent GLB PBR materials
-- [ ] Texture image slots and UV mapping (per-face-corner UV data model and project persistence implemented; UV editing, preview sampling and GLB texture embedding remain)
+- [ ] Texture image slots and UV mapping (per-face-corner UV persistence and automatic planar UV island generation are implemented; manual UV editing, texture preview and GLB texture/UV export remain)
 - [x] Versioned JSON project codec with mesh topology and transform round-trip tests
 - [x] Android document-picker workflow for saving and opening editable scene projects
 - [ ] Collision helpers
