@@ -34,3 +34,8 @@ This guide covers a manual import check in Godot 4. It does not claim that the p
 ## Reporting an import problem
 
 When reporting a problem, include the GameModel Studio project file if possible, the exported GLB, the Godot version, and a screenshot showing the imported model and its transform values. State whether the issue is geometry, orientation, scale, normals or material appearance.
+
+
+## UV mapping status
+
+The Android editor can generate automatic planar UV islands for every polygon face. Each face is projected along its dominant normal axis and normalized independently into the 0–1 UV square. UV coordinates are stored per face corner in the editable project format, so adjacent faces can later use different coordinates at seams. The current GLB exporter does not yet write UV vertex attributes or image textures; use the editable JSON project to preserve this UV data until GLB UV export is implemented.
