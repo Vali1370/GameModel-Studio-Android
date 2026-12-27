@@ -134,7 +134,7 @@ object GlbExporter {
         val normals = ArrayList<Float>()
         val indices = ArrayList<Int>()
         mesh.faces.forEach { face ->
-            MeshTriangulator.triangulate(face, byId).forEach { triangle ->
+            MeshTriangulator.triangulate(face, byId).forEach triangleLoop@ { triangle ->
                 val abx = triangle.b.x - triangle.a.x
                 val aby = triangle.b.y - triangle.a.y
                 val abz = triangle.b.z - triangle.a.z
@@ -145,7 +145,7 @@ object GlbExporter {
                 var ny = abz * acx - abx * acz
                 var nz = abx * acy - aby * acx
                 val length = sqrt(nx * nx + ny * ny + nz * nz)
-                if (length <= 0.000001f) return@forEach
+                if (length <= 0.000001f) return@triangleLoop
                 nx /= length; ny /= length; nz /= length
                 val points = listOf(triangle.a, triangle.b, triangle.c)
                 points.forEach { point ->
@@ -171,7 +171,7 @@ object GlbExporter {
         pad(output)
         val offset = output.size()
         val buffer = ByteBuffer.allocate(values.size * 4).order(ByteOrder.LITTLE_ENDIAN)
-        values.forEach(buffer::putFloat)
+        for (value in values) buffer.putFloat(value)
         output.write(buffer.array())
         return offset
     }
@@ -180,7 +180,7 @@ object GlbExporter {
         pad(output)
         val offset = output.size()
         val buffer = ByteBuffer.allocate(values.size * 4).order(ByteOrder.LITTLE_ENDIAN)
-        values.forEach(buffer::putInt)
+        for (value in values) buffer.putInt(value)
         output.write(buffer.array())
         return offset
     }
