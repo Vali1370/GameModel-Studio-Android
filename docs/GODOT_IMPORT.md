@@ -26,7 +26,7 @@ This guide covers a manual import check in Godot 4. It does not claim that the p
 - Each renderable source object becomes a mesh and a node.
 - Polygon faces are triangulated; generated triangle normals are flat-shaded.
 - Object translation, rotation and scale are written to the glTF node.
-- A single default PBR material is assigned. Per-face materials, material slots and textures are not exported.
+- Each exported object receives its own PBR material using its saved base color, metallic and roughness values. Per-face material assignment, texture images and UV mapping are not exported yet.
 - Collision shapes, skeletons, animations and cameras are not exported.
 - Objects without renderable triangles are skipped. Export fails if no renderable mesh remains.
 - Non-finite vertex coordinates and object transform values are rejected before writing the file.
