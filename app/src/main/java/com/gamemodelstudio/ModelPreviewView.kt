@@ -1,12 +1,15 @@
 package com.gamemodelstudio
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.opengl.GLES20
+import android.opengl.GLUtils
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.view.MotionEvent
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Base64
 import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -298,7 +301,10 @@ private data class SceneObject(
     var colorA: Float = 1f,
     var metallic: Float = 0f,
     var roughness: Float = 0.82f,
-    var textureData: String? = null
+    var textureData: String? = null,
+    var textureId: Int = 0,
+    var textureVertices: FloatBuffer? = null,
+    var textureVertexCount: Int = 0
 )
 
 private data class ObjectTransform(
@@ -335,6 +341,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     private val vp = FloatArray(16)
     private val mvp = FloatArray(16)
     private var program = 0
+    private var textureProgram = 0
 
     fun setTool(tool: String) {
         endTransform()
@@ -596,7 +603,30 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     }
 
     fun setSelectedTexture(encodedImage: String?) {
-        objects.getOrNull(selectedIndex)?.textureData = encodedImage
+        val item = objects.getOrNull(selectedIndex) ?: return
+        if (item.textureId != 0) { GLES20.glDeleteTextures(1, intArrayOf(item.textureId), 0); item.textureId = 0 }
+        item.textureData = encodedImage
+        if (encodedImage == null) { item.textureVertices = null; item.textureVertexCount = 0; rebuildRenderMesh(item); return }
+        if (item.editableMesh.cornerUvs.isEmpty()) item.editableMesh = MeshOperations.generatePlanarUvs(item.editableMesh)
+        rebuildRenderMesh(item)
+        item.textureId = uploadTexture(encodedImage)
+    }
+
+    private fun uploadTexture(encoded: String): Int {
+        val bytes = Base64.getDecoder().decode(encoded)
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw IllegalArgumentException("Invalid texture image")
+        val ids = IntArray(1)
+        GLES20.glGenTextures(1, ids, 0)
+        check(ids[0] != 0) { "OpenGL texture allocation failed" }
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0])
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+        bitmap.recycle()
+        return ids[0]
     }
 
     fun setSelectedMaterial(preset: String) {
