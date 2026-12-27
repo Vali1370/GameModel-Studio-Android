@@ -970,6 +970,19 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             compileShader(GLES20.GL_VERTEX_SHADER, vertexShader),
             compileShader(GLES20.GL_FRAGMENT_SHADER, fragmentShader)
         )
+        val texturedVertexShader = "attribute vec3 aPosition; attribute vec2 aTexCoord; uniform mat4 uMvp; varying vec2 vTexCoord; void main(){ gl_Position=uMvp*vec4(aPosition,1.0); vTexCoord=aTexCoord; }"
+        val texturedFragmentShader = "precision mediump float; varying vec2 vTexCoord; uniform sampler2D uTexture; void main(){ gl_FragColor=texture2D(uTexture,vTexCoord); }"
+        textureProgram = linkProgram(
+            compileShader(GLES20.GL_VERTEX_SHADER, texturedVertexShader),
+            compileShader(GLES20.GL_FRAGMENT_SHADER, texturedFragmentShader)
+        )
+        objects.forEach { item ->
+            item.textureData?.let { encoded ->
+                if (item.editableMesh.cornerUvs.isEmpty()) item.editableMesh = MeshOperations.generatePlanarUvs(item.editableMesh)
+                rebuildRenderMesh(item)
+                item.textureId = uploadTexture(encoded)
+            }
+        }
         if (objects.isEmpty()) addPrimitive("Cube")
     }
 
@@ -1008,6 +1021,28 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             Matrix.rotateM(model, 0, item.rotationZ, 0f, 0f, 1f)
             Matrix.scaleM(model, 0, item.scaleX, item.scaleY, item.scaleZ)
             Matrix.multiplyMM(mvp, 0, projectionView, 0, model, 0)
+            val uvBuffer = item.textureVertices
+            if (item.textureId != 0 && uvBuffer != null && item.textureVertexCount > 0) {
+                GLES20.glUseProgram(textureProgram)
+                val p = GLES20.glGetAttribLocation(textureProgram, "aPosition")
+                val uv = GLES20.glGetAttribLocation(textureProgram, "aTexCoord")
+                uvBuffer.position(0)
+                GLES20.glEnableVertexAttribArray(p)
+                GLES20.glVertexAttribPointer(p, 3, GLES20.GL_FLOAT, false, 20, uvBuffer)
+                uvBuffer.position(3)
+                GLES20.glEnableVertexAttribArray(uv)
+                GLES20.glVertexAttribPointer(uv, 2, GLES20.GL_FLOAT, false, 20, uvBuffer)
+                GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(textureProgram, "uMvp"), 1, false, mvp, 0)
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, item.textureId)
+                GLES20.glUniform1i(GLES20.glGetUniformLocation(textureProgram, "uTexture"), 0)
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, item.textureVertexCount)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+                GLES20.glDisableVertexAttribArray(p)
+                GLES20.glDisableVertexAttribArray(uv)
+                GLES20.glUseProgram(program)
+                continue
+            }
 
             item.vertices.position(0)
             GLES20.glEnableVertexAttribArray(position)
