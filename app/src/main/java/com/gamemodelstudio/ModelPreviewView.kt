@@ -435,6 +435,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
     private fun rebuildRenderMesh(item: SceneObject) {
         val triangles = mutableListOf<FloatArray>()
         val colors = mutableListOf<FloatArray>()
+        val texturedVertices = mutableListOf<Float>()
         val byId = item.editableMesh.vertices.associateBy { it.id }
         val palette = listOf(
             floatArrayOf(.82f,1.05f,1.07f), floatArrayOf(.60f,.67f,.83f),
@@ -449,15 +450,29 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                 (item.colorG * tint[1]).coerceIn(0f, 1f),
                 (item.colorB * tint[2]).coerceIn(0f, 1f)
             )
+            val faceUvs = item.editableMesh.cornerUvs.filter { it.faceId == face.id }
+                .associate { it.vertexId to (it.u to it.v) }
+            val idByPosition = face.vertexIds.mapNotNull { id -> byId[id]?.position?.let { it to id } }.toMap()
             MeshTriangulator.triangulate(face, byId).forEach { triangle ->
+                val points = listOf(triangle.a, triangle.b, triangle.c)
                 val a = triangle.a; val b = triangle.b; val c = triangle.c
                 triangles.add(floatArrayOf(a.x,a.y,a.z, b.x,b.y,b.z, c.x,c.y,c.z))
                 colors.add(shade)
+                points.forEach { point ->
+                    val uv = idByPosition[point]?.let { faceUvs[it] }
+                    texturedVertices.add(point.x); texturedVertices.add(point.y); texturedVertices.add(point.z)
+                    texturedVertices.add(uv?.first ?: 0f); texturedVertices.add(uv?.second ?: 0f)
+                }
             }
         }
         val packed = packTriangles(triangles, colors)
         item.vertices = packed.first
         item.vertexCount = packed.second
+        item.textureVertices = if (item.editableMesh.cornerUvs.isNotEmpty()) {
+            ByteBuffer.allocateDirect(texturedVertices.size * 4).order(ByteOrder.nativeOrder())
+                .asFloatBuffer().apply { put(texturedVertices.toFloatArray()); position(0) }
+        } else null
+        item.textureVertexCount = if (item.textureVertices != null) texturedVertices.size / 5 else 0
     }
 
     fun extrudeSelectedFace(distance: Float): Boolean {
