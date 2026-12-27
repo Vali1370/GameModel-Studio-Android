@@ -96,6 +96,8 @@ object MeshTriangulator {
         val ab = cross(a, b, point) * winding
         val bc = cross(b, c, point) * winding
         val ca = cross(c, a, point) * winding
-        return ab >= -EPSILON && bc >= -EPSILON && ca >= -EPSILON
+        // A vertex exactly on an ear boundary must not block clipping:
+        // concave polygons often place a reflex vertex on a candidate diagonal.
+        return ab > EPSILON && bc > EPSILON && ca > EPSILON
     }
 }
