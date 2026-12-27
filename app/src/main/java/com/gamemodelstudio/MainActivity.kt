@@ -1,6 +1,8 @@
 package com.gamemodelstudio
 
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -15,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -49,6 +52,51 @@ fun GameModelStudioApp() {
     var multiElementSelectEnabled by remember { mutableStateOf(false) }
     var selectedObjectCount by remember { mutableIntStateOf(1) }
     var selectedObjectIndices by remember { mutableStateOf(setOf(0)) }
+    var projectStatus by remember { mutableStateOf("هنوز پروژه‌ای ذخیره یا بارگذاری نشده است.") }
+    val context = LocalContext.current
+
+    val saveProjectLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            previewView[0]?.exportProject { document ->
+                val result = runCatching {
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: error("امکان ایجاد فایل وجود ندارد")
+                    output.bufferedWriter(Charsets.UTF_8).use { it.write(ProjectCodec.encode(document)) }
+                }
+                projectStatus = result.fold(
+                    onSuccess = { "پروژه با موفقیت ذخیره شد." },
+                    onFailure = { "ذخیره پروژه ناموفق بود: ${it.message ?: "خطای ناشناخته"}" }
+                )
+            } ?: run { projectStatus = "نمای سه‌بعدی هنوز آماده نیست." }
+        }
+    }
+    val openProjectLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: error("امکان خواندن فایل وجود ندارد")
+                input.bufferedReader(Charsets.UTF_8).use { ProjectCodec.decode(it.readText()) }
+            }
+            result.onSuccess { document ->
+                previewView[0]?.loadProject(document) { names, index ->
+                    sceneItems.clear()
+                    sceneItems.addAll(names)
+                    objectCount = names.size
+                    selectedIndex = index
+                    selectedObject = names.getOrNull(index) ?: "بدون شیء"
+                    selectedObjectCount = if (names.isEmpty()) 0 else 1
+                    selectedObjectIndices = if (names.isEmpty()) emptySet() else setOf(index)
+                    projectStatus = "پروژه بارگذاری شد؛ ${names.size} شیء بازیابی شد."
+                } ?: run { projectStatus = "نمای سه‌بعدی هنوز آماده نیست." }
+            }.onFailure { error ->
+                projectStatus = "بارگذاری پروژه ناموفق بود: ${error.message ?: "فایل نامعتبر"}"
+            }
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = StudioBg, surface = Panel)) {
         Scaffold(
@@ -92,6 +140,25 @@ fun GameModelStudioApp() {
                         },
                         modifier = Modifier.fillMaxWidth().height(270.dp)
                     )
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("مدیریت پروژه", color = Color.White)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { saveProjectLauncher.launch("GameModelStudio.gmscene.json") },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("ذخیره پروژه") }
+                                Button(
+                                    onClick = { openProjectLauncher.launch(arrayOf("application/json", "text/json", "application/octet-stream")) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("بازکردن پروژه") }
+                            }
+                            Text(projectStatus, color = Accent, fontSize = 11.sp)
+                            Text("فایل پروژه شامل هندسه قابل ویرایش، شناسه رأس‌ها و وجه‌ها و تبدیل مکانی اشیاء است.", color = Color.LightGray, fontSize = 11.sp)
+                        }
+                    }
                 }
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
