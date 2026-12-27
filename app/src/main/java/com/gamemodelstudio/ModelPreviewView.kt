@@ -127,10 +127,6 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
-    fun setSelectedTexture(encodedImage: String?) {
-        objects.getOrNull(selectedIndex)?.textureData = encodedImage
-    }
-
     fun setSelectedMaterial(preset: String) {
         queueEvent { sceneRenderer.setSelectedMaterial(preset) }
         requestRender()
@@ -597,6 +593,10 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         saveGeometryUndo()
         item.editableMesh = generated
         return "UV خودکار برای ${generated.cornerUvs.size} گوشه از ${generated.faces.size} وجه ساخته شد"
+    }
+
+    fun setSelectedTexture(encodedImage: String?) {
+        objects.getOrNull(selectedIndex)?.textureData = encodedImage
     }
 
     fun setSelectedMaterial(preset: String) {
