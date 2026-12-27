@@ -168,6 +168,7 @@ class MeshOperationsTest {
     }
 }
 
+class MeshPlanarUvTest {
     @Test fun planarUvGenerationCreatesNormalizedIndependentIslandForEveryFace() {
         val source = MeshPrimitiveFactory.create("Cube")
         val mapped = MeshOperations.generatePlanarUvs(source)
