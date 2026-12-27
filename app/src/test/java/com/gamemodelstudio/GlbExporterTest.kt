@@ -1,0 +1,66 @@
+package com.gamemodelstudio
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+class GlbExporterTest {
+    @Test fun cubeExportsAsValidGlbWithGeometryAndNodeTransform() {
+        val project = ProjectDocument(listOf(
+            ProjectObject(
+                name = "Export Cube",
+                mesh = MeshPrimitiveFactory.create("Cube"),
+                x = 1.5f, y = -2f, z = 0.25f,
+                rotationX = 15f, rotationY = 30f, rotationZ = 5f,
+                scaleX = 2f, scaleY = 1f, scaleZ = 0.5f
+            )
+        ))
+        val glb = GlbExporter.export(project)
+        val header = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN)
+        assertEquals(0x46546C67, header.int)
+        assertEquals(2, header.int)
+        assertEquals(glb.size, header.int)
+        val jsonLength = header.int
+        assertEquals(0x4E4F534A, header.int)
+        val jsonBytes = ByteArray(jsonLength)
+        header.get(jsonBytes)
+        val root = JSONObject(String(jsonBytes, Charsets.UTF_8).trimEnd(' '))
+        assertEquals("2.0", root.getJSONObject("asset").getString("version"))
+        assertEquals(1, root.getJSONArray("meshes").length())
+        assertEquals(1, root.getJSONArray("nodes").length())
+        val node = root.getJSONArray("nodes").getJSONObject(0)
+        assertEquals("Export Cube", node.getString("name"))
+        assertEquals(1.5, node.getJSONArray("translation").getDouble(0), 0.0001)
+        assertEquals(-2.0, node.getJSONArray("translation").getDouble(1), 0.0001)
+        assertEquals(2.0, node.getJSONArray("scale").getDouble(0), 0.0001)
+        assertEquals(3, root.getJSONArray("bufferViews").length())
+        assertEquals(36, root.getJSONArray("accessors").getJSONObject(2).getInt("count"))
+        assertTrue(node.getJSONArray("rotation").getDouble(3) in -1.0..1.0)
+        val binaryLength = header.int
+        assertEquals(0x004E4942, header.int)
+        assertEquals(glb.size, 12 + 8 + jsonLength + 8 + binaryLength)
+    }
+
+    @Test fun concavePolygonExportsThreeTriangles() {
+        val vertices = listOf(
+            MeshVertex(1, MeshVec3(0f, 0f, 0f)),
+            MeshVertex(2, MeshVec3(2f, 0f, 0f)),
+            MeshVertex(3, MeshVec3(2f, 2f, 0f)),
+            MeshVertex(4, MeshVec3(1f, 1f, 0f)),
+            MeshVertex(5, MeshVec3(0f, 2f, 0f))
+        )
+        val mesh = MeshData(vertices, listOf(MeshFace(1, listOf(1, 2, 3, 4, 5))))
+        val glb = GlbExporter.export(ProjectDocument(listOf(ProjectObject("Concave", mesh))))
+        val buffer = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.position(12)
+        val jsonLength = buffer.int
+        buffer.int
+        val bytes = ByteArray(jsonLength)
+        buffer.get(bytes)
+        val root = JSONObject(String(bytes, Charsets.UTF_8).trimEnd(' '))
+        assertEquals(9, root.getJSONArray("accessors").getJSONObject(2).getInt("count"))
+    }
+}
