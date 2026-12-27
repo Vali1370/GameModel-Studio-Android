@@ -122,6 +122,15 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         queueEvent { sceneRenderer.setTool(tool) }
     }
 
+    fun setSelectedTexture(encodedImage: String?, callback: () -> Unit = {}) {
+        queueEvent { sceneRenderer.setSelectedTexture(encodedImage); post { callback() } }
+        requestRender()
+    }
+
+    fun setSelectedTexture(encodedImage: String?) {
+        objects.getOrNull(selectedIndex)?.textureData = encodedImage
+    }
+
     fun setSelectedMaterial(preset: String) {
         queueEvent { sceneRenderer.setSelectedMaterial(preset) }
         requestRender()
@@ -292,7 +301,8 @@ private data class SceneObject(
     var colorB: Float = 0.70f,
     var colorA: Float = 1f,
     var metallic: Float = 0f,
-    var roughness: Float = 0.82f
+    var roughness: Float = 0.82f,
+    var textureData: String? = null
 )
 
 private data class ObjectTransform(
@@ -632,7 +642,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                     rotationX = item.rotationX, rotationY = item.rotationY, rotationZ = item.rotationZ,
                     scaleX = item.scaleX, scaleY = item.scaleY, scaleZ = item.scaleZ,
                     colorR = item.colorR, colorG = item.colorG, colorB = item.colorB, colorA = item.colorA,
-                    metallic = item.metallic, roughness = item.roughness
+                    metallic = item.metallic, roughness = item.roughness,
+                    textureData = item.textureData
                 )
             },
             selectedObjectIndex = if (objects.isEmpty()) 0 else selectedIndex
@@ -651,7 +662,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                 rotationX = saved.rotationX, rotationY = saved.rotationY, rotationZ = saved.rotationZ,
                 scaleX = saved.scaleX, scaleY = saved.scaleY, scaleZ = saved.scaleZ,
                 colorR = saved.colorR, colorG = saved.colorG, colorB = saved.colorB, colorA = saved.colorA,
-                metallic = saved.metallic, roughness = saved.roughness
+                metallic = saved.metallic, roughness = saved.roughness,
+                textureData = saved.textureData
             )
             rebuildRenderMesh(item)
             objects.add(item)
