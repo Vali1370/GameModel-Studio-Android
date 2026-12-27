@@ -113,21 +113,6 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         return kotlin.math.sqrt(dx * dx + dy * dy)
     }
 
-    fun setSelectedMaterial(preset: String) {
-        val item = objects.getOrNull(selectedIndex) ?: return
-        val material = when (preset) {
-            "قرمز" -> floatArrayOf(0.82f, 0.18f, 0.16f, 0.05f, 0.72f)
-            "آبی" -> floatArrayOf(0.12f, 0.38f, 0.88f, 0.12f, 0.48f)
-            "طلایی" -> floatArrayOf(0.92f, 0.62f, 0.12f, 0.82f, 0.28f)
-            "فلزی" -> floatArrayOf(0.58f, 0.64f, 0.70f, 0.92f, 0.22f)
-            "سبز" -> floatArrayOf(0.16f, 0.72f, 0.34f, 0.08f, 0.66f)
-            else -> floatArrayOf(0.20f, 0.78f, 0.70f, 0f, 0.82f)
-        }
-        item.colorR = material[0]; item.colorG = material[1]; item.colorB = material[2]
-        item.colorA = 1f; item.metallic = material[3]; item.roughness = material[4]
-        rebuildRenderMesh(item)
-    }
-
     fun addPrimitive(shape: String) {
         queueEvent { sceneRenderer.addPrimitive(shape) }
         requestRender()
@@ -585,6 +570,21 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
             selectedObjectIndices.add(index)
             clearElementSelection()
         }
+    }
+
+    fun setSelectedMaterial(preset: String) {
+        val item = objects.getOrNull(selectedIndex) ?: return
+        val material = when (preset) {
+            "قرمز" -> floatArrayOf(0.82f, 0.18f, 0.16f, 0.05f, 0.72f)
+            "آبی" -> floatArrayOf(0.12f, 0.38f, 0.88f, 0.12f, 0.48f)
+            "طلایی" -> floatArrayOf(0.92f, 0.62f, 0.12f, 0.82f, 0.28f)
+            "فلزی" -> floatArrayOf(0.58f, 0.64f, 0.70f, 0.92f, 0.22f)
+            "سبز" -> floatArrayOf(0.16f, 0.72f, 0.34f, 0.08f, 0.66f)
+            else -> floatArrayOf(0.20f, 0.78f, 0.70f, 0f, 0.82f)
+        }
+        item.colorR = material[0]; item.colorG = material[1]; item.colorB = material[2]
+        item.colorA = 1f; item.metallic = material[3]; item.roughness = material[4]
+        rebuildRenderMesh(item)
     }
 
     fun addPrimitive(shape: String) {
