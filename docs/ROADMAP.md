@@ -33,7 +33,8 @@ See [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) for reviewed open-source proj
 
 ## Phase 3 — Game asset pipeline
 - [ ] Materials and texture slots
-- [ ] Scene save/load
+- [x] Versioned JSON project codec with mesh topology and transform round-trip tests
+- [x] Android document-picker workflow for saving and opening editable scene projects
 - [ ] Collision helpers
 - [ ] GLB/glTF export and Godot validation
 
