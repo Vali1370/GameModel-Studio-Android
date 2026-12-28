@@ -1042,7 +1042,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                 GLES20.glDisableVertexAttribArray(p)
                 GLES20.glDisableVertexAttribArray(uv)
                 GLES20.glUseProgram(program)
-                continue
+                return@forEach
             }
 
             item.vertices.position(0)
