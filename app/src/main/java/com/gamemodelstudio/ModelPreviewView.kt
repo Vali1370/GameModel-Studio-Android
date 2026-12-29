@@ -125,8 +125,11 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         queueEvent { sceneRenderer.setTool(tool) }
     }
 
-    fun setSelectedTexture(encodedImage: String?, callback: () -> Unit = {}) {
-        queueEvent { sceneRenderer.setSelectedTexture(encodedImage); post { callback() } }
+    fun setSelectedTexture(encodedImage: String?, callback: (String) -> Unit = {}) {
+        queueEvent {
+            val result = sceneRenderer.setSelectedTexture(encodedImage)
+            post { callback(result) }
+        }
         requestRender()
     }
 
@@ -617,14 +620,38 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         return "UV خودکار برای ${generated.cornerUvs.size} گوشه از ${generated.faces.size} وجه ساخته شد"
     }
 
-    fun setSelectedTexture(encodedImage: String?) {
-        val item = objects.getOrNull(selectedIndex) ?: return
-        if (item.textureId != 0) { GLES20.glDeleteTextures(1, intArrayOf(item.textureId), 0); item.textureId = 0 }
+    fun setSelectedTexture(encodedImage: String?): String {
+        val item = objects.getOrNull(selectedIndex) ?: return "ابتدا یک شیء انتخاب کنید"
+        if (encodedImage == null) {
+            if (item.textureId != 0) GLES20.glDeleteTextures(1, intArrayOf(item.textureId), 0)
+            item.textureId = 0
+            item.textureData = null
+            item.textureVertices = null
+            item.textureVertexCount = 0
+            rebuildRenderMesh(item)
+            return "بافت شیء انتخاب‌شده پاک شد."
+        }
+
+        val newTextureId = runCatching { uploadTexture(encodedImage) }
+            .getOrElse { return "بارگذاری بافت ناموفق بود: ${it.message ?: "خطای تصویر یا OpenGL"}" }
+        val updatedMesh = runCatching {
+            if (item.editableMesh.cornerUvs.isEmpty()) MeshOperations.generatePlanarUvs(item.editableMesh)
+            else item.editableMesh
+        }.getOrElse {
+            GLES20.glDeleteTextures(1, intArrayOf(newTextureId), 0)
+            return "ساخت مختصات UV ناموفق بود: ${it.message ?: "خطای هندسه"}"
+        }
+
+        val previousTextureId = item.textureId
+        item.editableMesh = updatedMesh
+        runCatching { rebuildRenderMesh(item) }.onFailure {
+            GLES20.glDeleteTextures(1, intArrayOf(newTextureId), 0)
+            return "آماده‌سازی مدل برای بافت ناموفق بود: ${it.message ?: "خطای هندسه"}"
+        }
         item.textureData = encodedImage
-        if (encodedImage == null) { item.textureVertices = null; item.textureVertexCount = 0; rebuildRenderMesh(item); return }
-        if (item.editableMesh.cornerUvs.isEmpty()) item.editableMesh = MeshOperations.generatePlanarUvs(item.editableMesh)
-        rebuildRenderMesh(item)
-        item.textureId = uploadTexture(encodedImage)
+        item.textureId = newTextureId
+        if (previousTextureId != 0) GLES20.glDeleteTextures(1, intArrayOf(previousTextureId), 0)
+        return "تصویر بافت با موفقیت روی شیء اعمال شد."
     }
 
     private fun uploadTexture(encoded: String): Int {
