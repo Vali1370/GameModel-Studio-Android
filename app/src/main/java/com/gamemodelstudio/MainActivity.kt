@@ -123,8 +123,8 @@ fun GameModelStudioApp() {
                 Base64.encodeToString(bytes, Base64.NO_WRAP)
             }
             result.onSuccess { encoded ->
-                previewView[0]?.setSelectedTexture(encoded) {
-                    textureStatus = "تصویر بافت فشرده و به پروژه پیوست شد."
+                previewView[0]?.setSelectedTexture(encoded) { result ->
+                    textureStatus = result
                 } ?: run { textureStatus = "نمای سه‌بعدی هنوز آماده نیست." }
             }.onFailure { error ->
                 textureStatus = "واردکردن تصویر ناموفق بود: ${error.message ?: "خطای نامشخص"}"
@@ -503,7 +503,7 @@ fun GameModelStudioApp() {
                                     Text("واردکردن تصویر")
                                 }
                                 OutlinedButton(onClick = {
-                                    previewView[0]?.setSelectedTexture(null) { textureStatus = "بافت شیء انتخاب‌شده پاک شد." }
+                                    previewView[0]?.setSelectedTexture(null) { result -> textureStatus = result }
                                 }, modifier = Modifier.weight(1f)) { Text("حذف بافت") }
                             }
                             Text(textureStatus, color = Accent, fontSize = 11.sp)
