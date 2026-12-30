@@ -160,4 +160,39 @@ class GlbExporterTest {
         }
     }
 
+
+    @Test fun exportsTextureScaleAndVerticalFlipInUvCoordinates() {
+        val jpeg = java.util.Base64.getEncoder().encodeToString(byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        ))
+        val mesh = MeshPrimitiveFactory.create("Cube")
+        val withUvs = MeshOperations.generatePlanarUvs(mesh)
+        val item = ProjectObject(
+            name = "Mapped texture", mesh = withUvs, textureData = jpeg,
+            textureScale = 2f, textureFlipV = true
+        )
+        val glb = GlbExporter.export(ProjectDocument(listOf(item)))
+        val buffer = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.position(12)
+        val jsonLength = buffer.int
+        buffer.int
+        val jsonBytes = ByteArray(jsonLength)
+        buffer.get(jsonBytes)
+        val root = JSONObject(String(jsonBytes, Charsets.UTF_8).trimEnd(' '))
+        val primitive = root.getJSONArray("meshes").getJSONObject(0)
+            .getJSONArray("primitives").getJSONObject(0)
+        val uvAccessor = root.getJSONArray("accessors")
+            .getJSONObject(primitive.getJSONObject("attributes").getInt("TEXCOORD_0"))
+        val uvView = root.getJSONArray("bufferViews").getJSONObject(uvAccessor.getInt("bufferView"))
+        val binStart = 12 + 8 + ((jsonLength + 3) and -4) + 8
+        val uvStart = binStart + uvView.getInt("byteOffset")
+        val uvs = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN)
+        uvs.position(uvStart)
+        val u = uvs.float
+        val v = uvs.float
+        assertEquals(0.5f, u, 0.0001f)
+        assertEquals(1f, v, 0.0001f)
+    }
+
+
 }
