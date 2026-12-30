@@ -47,4 +47,28 @@ object UvEditing {
         }
         return MeshData(mapped.vertices, mapped.faces, transformed)
     }
+
+    fun rotateFace(source: MeshData, faceId: Int, degrees: Float): MeshData {
+        require(degrees.isFinite()) { "UV rotation must be finite" }
+        require(source.faces.any { it.id == faceId }) { "Face $faceId was not found" }
+        val mapped = if (source.cornerUvs.isEmpty()) MeshOperations.generatePlanarUvs(source) else source
+        val faceUvs = mapped.cornerUvs.filter { it.faceId == faceId }
+        require(faceUvs.isNotEmpty()) { "Selected face has no UV coordinates" }
+        val centerU = faceUvs.map { it.u }.average().toFloat()
+        val centerV = faceUvs.map { it.v }.average().toFloat()
+        val radians = Math.toRadians(degrees.toDouble())
+        val cosine = kotlin.math.cos(radians).toFloat()
+        val sine = kotlin.math.sin(radians).toFloat()
+        val transformed = mapped.cornerUvs.map { uv ->
+            if (uv.faceId != faceId) uv else {
+                val du = uv.u - centerU
+                val dv = uv.v - centerV
+                uv.copy(
+                    u = (centerU + du * cosine - dv * sine).coerceIn(0f, 1f),
+                    v = (centerV + du * sine + dv * cosine).coerceIn(0f, 1f)
+                )
+            }
+        }
+        return MeshData(mapped.vertices, mapped.faces, transformed)
+    }
 }
