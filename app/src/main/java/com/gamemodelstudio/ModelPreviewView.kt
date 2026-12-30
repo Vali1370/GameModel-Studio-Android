@@ -201,9 +201,13 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
-    fun translateSelectedFaceUvs(faceId: Int, deltaU: Float, deltaV: Float) {
+    fun translateSelectedFaceUvs(faceId: Int, deltaU: Float, deltaV: Float) =
+        translateSelectedUvIslands(setOf(faceId), deltaU, deltaV)
+
+    fun translateSelectedUvIslands(faceIds: Set<Int>, deltaU: Float, deltaV: Float) {
+        val stableIds = faceIds.toSet()
         queueEvent {
-            val result = sceneRenderer.translateFaceUvs(faceId, deltaU, deltaV)
+            val result = sceneRenderer.translateFaceIslandsUvs(stableIds, deltaU, deltaV)
             val snapshot = sceneRenderer.selectedUvSnapshot()
             post {
                 if (result.isNotEmpty()) onMeshOperationResult?.invoke(result)
@@ -749,12 +753,14 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         uvCornerDragSnapshotSaved = false
     }
 
-    fun translateFaceUvs(faceId: Int, deltaU: Float, deltaV: Float): String {
+    fun translateFaceUvs(faceId: Int, deltaU: Float, deltaV: Float): String =
+        translateFaceIslandsUvs(setOf(faceId), deltaU, deltaV)
+
+    fun translateFaceIslandsUvs(faceIds: Set<Int>, deltaU: Float, deltaV: Float): String {
         val item = objects.getOrNull(selectedIndex) ?: return "ابتدا یک شیء انتخاب کنید"
-        if (selectedFaceId != faceId) return "وجه انتخاب‌شده تغییر کرده است"
         val edited = runCatching {
-            UvEditing.translateFace(item.editableMesh, faceId, deltaU, deltaV)
-        }.getOrElse { return "جابه‌جایی جزیره UV ناموفق بود: ${it.message ?: "مختصات نامعتبر"}" }
+            UvEditing.translateFaces(item.editableMesh, faceIds, deltaU, deltaV)
+        }.getOrElse { return "جابه‌جایی جزیره‌های UV ناموفق بود: ${it.message ?: "مختصات نامعتبر"}" }
         if (!uvCornerDragSnapshotSaved) {
             saveGeometryUndo()
             uvCornerDragSnapshotSaved = true
