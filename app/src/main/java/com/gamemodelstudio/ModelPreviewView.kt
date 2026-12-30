@@ -173,6 +173,18 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun packSelectedObjectUvs() {
+        queueEvent {
+            val result = sceneRenderer.packSelectedObjectUvs()
+            val snapshot = sceneRenderer.selectedUvSnapshot()
+            post {
+                onMeshOperationResult?.invoke(result)
+                onUvSnapshotChanged?.invoke(snapshot.first, snapshot.second)
+            }
+        }
+        requestRender()
+    }
+
     fun beginUvCornerDrag() {
         queueEvent { sceneRenderer.beginUvCornerDrag() }
     }
@@ -703,6 +715,16 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         item.editableMesh = edited
         rebuildRenderMesh(item)
         return "جزیره UV وجه $faceId به اندازه ${"%.1f".format(degrees)} درجه چرخانده شد."
+    }
+
+    fun packSelectedObjectUvs(): String {
+        val item = objects.getOrNull(selectedIndex) ?: return "ابتدا یک شیء انتخاب کنید"
+        val edited = runCatching { UvEditing.packIslands(item.editableMesh) }
+            .getOrElse { return "چیدمان UV ناموفق بود: ${it.message ?: "خطای بسته‌بندی"}" }
+        saveGeometryUndo()
+        item.editableMesh = edited
+        rebuildRenderMesh(item)
+        return "جزیره‌های UV شیء در فضای ۰ تا ۱ مرتب شدند."
     }
 
     private var uvCornerDragSnapshotSaved = false
