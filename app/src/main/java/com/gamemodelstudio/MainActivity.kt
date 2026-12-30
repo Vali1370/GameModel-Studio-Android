@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,6 +72,7 @@ fun GameModelStudioApp() {
     var uvOffsetV by remember { mutableFloatStateOf(0f) }
     var uvSelectedFaceId by remember { mutableStateOf<Int?>(null) }
     var uvCorners by remember { mutableStateOf(emptyList<MeshCornerUv>()) }
+    var uvDraggedVertexId by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
 
     val saveProjectLauncher = rememberLauncherForActivityResult(
@@ -519,31 +522,76 @@ fun GameModelStudioApp() {
                     Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("ویرایش UV وجه انتخاب‌شده", color = Color.White)
-                            Text("نقشه دوبعدی UV", color = Color.White)
+                            Text("نقشه دوبعدی UV — برای جابه‌جایی گوشه‌ها آن‌ها را لمس و بکشید", color = Color.White)
                             Canvas(
                                 modifier = Modifier.fillMaxWidth().height(190.dp)
                                     .background(Color(0xFF101722), RoundedCornerShape(8.dp))
+                                    .pointerInput(uvCorners, uvSelectedFaceId) {
+                                        detectDragGestures(
+                                            onDragStart = { touch ->
+                                                val faceId = uvSelectedFaceId
+                                                if (faceId != null) {
+                                                    val left = 12f
+                                                    val top = 10f
+                                                    val mapSize = minOf(size.width - 24f, size.height - 20f)
+                                                    val nearest = uvCorners.filter { it.faceId == faceId }.minByOrNull { uv ->
+                                                        val x = left + uv.u * mapSize
+                                                        val y = top + (1f - uv.v) * mapSize
+                                                        (x - touch.x) * (x - touch.x) + (y - touch.y) * (y - touch.y)
+                                                    }
+                                                    if (nearest != null) {
+                                                        val x = left + nearest.u * mapSize
+                                                        val y = top + (1f - nearest.v) * mapSize
+                                                        val distance = kotlin.math.hypot(x - touch.x, y - touch.y)
+                                                        uvDraggedVertexId = if (distance <= 26f) nearest.vertexId else null
+                                                        if (uvDraggedVertexId != null) previewView[0]?.beginUvCornerDrag()
+                                                    }
+                                                }
+                                            },
+                                            onDragEnd = {
+                                                if (uvDraggedVertexId != null) previewView[0]?.endUvCornerDrag()
+                                                uvDraggedVertexId = null
+                                            },
+                                            onDragCancel = {
+                                                if (uvDraggedVertexId != null) previewView[0]?.endUvCornerDrag()
+                                                uvDraggedVertexId = null
+                                            },
+                                            onDrag = { change, _ ->
+                                                val faceId = uvSelectedFaceId
+                                                val vertexId = uvDraggedVertexId
+                                                if (faceId != null && vertexId != null) {
+                                                    change.consume()
+                                                    val left = 12f
+                                                    val top = 10f
+                                                    val mapSize = minOf(size.width - 24f, size.height - 20f).coerceAtLeast(1f)
+                                                    val u = ((change.position.x - left) / mapSize).coerceIn(0f, 1f)
+                                                    val v = (1f - (change.position.y - top) / mapSize).coerceIn(0f, 1f)
+                                                    previewView[0]?.setSelectedFaceCornerUv(faceId, vertexId, u, v)
+                                                }
+                                            }
+                                        )
+                                    }
                             ) {
                                 val left = 12f
                                 val top = 10f
-                                val size = minOf(this.size.width - 24f, this.size.height - 20f)
+                                val mapSize = minOf(this.size.width - 24f, this.size.height - 20f)
                                 for (step in 0..4) {
-                                    val x = left + size * step / 4f
-                                    val y = top + size * step / 4f
-                                    drawLine(Color(0xFF334155), Offset(x, top), Offset(x, top + size), 1f)
-                                    drawLine(Color(0xFF334155), Offset(left, y), Offset(left + size, y), 1f)
+                                    val x = left + mapSize * step / 4f
+                                    val y = top + mapSize * step / 4f
+                                    drawLine(Color(0xFF334155), Offset(x, top), Offset(x, top + mapSize), 1f)
+                                    drawLine(Color(0xFF334155), Offset(left, y), Offset(left + mapSize, y), 1f)
                                 }
                                 drawRect(
                                     color = Color(0xFF64748B),
                                     topLeft = Offset(left, top),
-                                    size = androidx.compose.ui.geometry.Size(size, size),
+                                    size = androidx.compose.ui.geometry.Size(mapSize, mapSize),
                                     style = Stroke(width = 1.5f)
                                 )
                                 uvCorners.groupBy { it.faceId }.forEach { (faceId, corners) ->
                                     if (corners.size >= 3) {
                                         val path = Path()
                                         corners.forEachIndexed { index, uv ->
-                                            val point = Offset(left + uv.u * size, top + (1f - uv.v) * size)
+                                            val point = Offset(left + uv.u * mapSize, top + (1f - uv.v) * mapSize)
                                             if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
                                         }
                                         path.close()
@@ -552,6 +600,14 @@ fun GameModelStudioApp() {
                                             color = if (faceId == uvSelectedFaceId) Accent else Color(0xFF8A9AAF),
                                             style = Stroke(width = if (faceId == uvSelectedFaceId) 3f else 1.4f)
                                         )
+                                        if (faceId == uvSelectedFaceId) corners.forEach { uv ->
+                                            val point = Offset(left + uv.u * mapSize, top + (1f - uv.v) * mapSize)
+                                            drawCircle(
+                                                color = if (uv.vertexId == uvDraggedVertexId) Color.Yellow else Color.White,
+                                                radius = if (uv.vertexId == uvDraggedVertexId) 6f else 4f,
+                                                center = point
+                                            )
+                                        }
                                     }
                                 }
                             }
