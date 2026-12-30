@@ -105,6 +105,7 @@ fun GameModelStudioApp() {
     var uvMoveIslandMode by remember { mutableStateOf(false) }
     var uvGroupSelectMode by remember { mutableStateOf(false) }
     var uvSelectedFaceIds by remember { mutableStateOf(setOf<Int>()) }
+    var uvLockedFaceIds by remember { mutableStateOf(setOf<Int>()) }
     val context = LocalContext.current
 
     val saveProjectLauncher = rememberLauncherForActivityResult(
@@ -574,6 +575,28 @@ fun GameModelStudioApp() {
                                 Text("برای افزودن یا برداشتن جزیره‌ها، روی آن‌ها ضربه بزنید؛ سپس حالت جابه‌جایی را روشن و یکی از آن‌ها را بکشید.",
                                     color = Color.LightGray, fontSize = 11.sp)
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val targets = uvSelectedFaceIds.ifEmpty { setOfNotNull(uvSelectedFaceId) }
+                                        uvLockedFaceIds = uvLockedFaceIds + targets
+                                    },
+                                    enabled = uvSelectedFaceIds.isNotEmpty() || uvSelectedFaceId != null,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("قفل جزیره‌های انتخابی") }
+                                OutlinedButton(
+                                    onClick = {
+                                        val targets = uvSelectedFaceIds.ifEmpty { setOfNotNull(uvSelectedFaceId) }
+                                        uvLockedFaceIds = uvLockedFaceIds - targets
+                                    },
+                                    enabled = uvSelectedFaceIds.any { it in uvLockedFaceIds } || uvSelectedFaceId in uvLockedFaceIds,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("بازکردن قفل") }
+                            }
+                            Text(
+                                "قفل‌ها فقط در همین نشست فعال‌اند. جزیره‌های قفل‌شده قابل انتخاب‌اند اما ویرایش و جابه‌جایی روی آن‌ها انجام نمی‌شود.",
+                                color = Color.LightGray, fontSize = 10.sp
+                            )
                             Canvas(
                                 modifier = Modifier.fillMaxWidth().height(190.dp)
                                     .background(Color(0xFF101722), RoundedCornerShape(8.dp))
@@ -584,6 +607,7 @@ fun GameModelStudioApp() {
                                             val mapSize = minOf(size.width - 24f, size.height - 20f)
                                             val faceId = findUvFaceAtPoint(uvCorners, touch.x, touch.y, left, top, mapSize)
                                             if (faceId != null) {
+                                                uvSelectedFaceId = faceId
                                                 uvSelectedFaceIds = if (uvGroupSelectMode) {
                                                     if (faceId in uvSelectedFaceIds) uvSelectedFaceIds - faceId
                                                     else uvSelectedFaceIds + faceId
@@ -596,10 +620,10 @@ fun GameModelStudioApp() {
                                             onDragStart = { touch ->
                                                 val faceId = uvSelectedFaceId
                                                 val movingIds = uvSelectedFaceIds.ifEmpty { setOfNotNull(faceId) }
-                                                if (uvMoveIslandMode && movingIds.isNotEmpty()) {
+                                                if (uvMoveIslandMode && movingIds.isNotEmpty() && movingIds.none { it in uvLockedFaceIds }) {
                                                     uvDraggedVertexId = -1
                                                     previewView[0]?.beginUvCornerDrag()
-                                                } else if (faceId != null) {
+                                                } else if (faceId != null && faceId !in uvLockedFaceIds) {
                                                     val left = 12f
                                                     val top = 10f
                                                     val mapSize = minOf(size.width - 24f, size.height - 20f)
@@ -629,7 +653,7 @@ fun GameModelStudioApp() {
                                                 val faceId = uvSelectedFaceId
                                                 val movingIds = uvSelectedFaceIds.ifEmpty { setOfNotNull(faceId) }
                                                 val vertexId = uvDraggedVertexId
-                                                if (vertexId != null && ((uvMoveIslandMode && movingIds.isNotEmpty()) || faceId != null)) {
+                                                if (vertexId != null && ((uvMoveIslandMode && movingIds.isNotEmpty() && movingIds.none { it in uvLockedFaceIds }) || (faceId != null && faceId !in uvLockedFaceIds))) {
                                                     change.consume()
                                                     val mapSize = minOf(size.width - 24f, size.height - 20f).coerceAtLeast(1f)
                                                     if (uvMoveIslandMode && vertexId == -1) {
@@ -671,8 +695,8 @@ fun GameModelStudioApp() {
                                         path.close()
                                         drawPath(
                                             path = path,
-                                            color = if (faceId in uvSelectedFaceIds || faceId == uvSelectedFaceId) Accent else Color(0xFF8A9AAF),
-                                            style = Stroke(width = if (faceId in uvSelectedFaceIds || faceId == uvSelectedFaceId) 3f else 1.4f)
+                                            color = if (faceId in uvLockedFaceIds) Color(0xFFE5A04B) else if (faceId in uvSelectedFaceIds || faceId == uvSelectedFaceId) Accent else Color(0xFF8A9AAF),
+                                            style = Stroke(width = if (faceId in uvLockedFaceIds || faceId in uvSelectedFaceIds || faceId == uvSelectedFaceId) 3f else 1.4f)
                                         )
                                         if (faceId in uvSelectedFaceIds || faceId == uvSelectedFaceId) corners.forEach { uv ->
                                             val point = Offset(left + uv.u * mapSize, top + (1f - uv.v) * mapSize)
@@ -708,6 +732,7 @@ fun GameModelStudioApp() {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(
                                     onClick = { previewView[0]?.rotateSelectedFaceUvs(uvRotationDegrees) },
+                                    enabled = uvSelectedFaceId != null && uvSelectedFaceId !in uvLockedFaceIds,
                                     modifier = Modifier.weight(1f)
                                 ) { Text("چرخاندن UV") }
                                 OutlinedButton(
@@ -718,7 +743,7 @@ fun GameModelStudioApp() {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
                                     previewView[0]?.transformSelectedFaceUvs(uvFaceScale, uvOffsetU, uvOffsetV)
-                                }, modifier = Modifier.weight(1f)) { Text("اعمال روی وجه") }
+                                }, enabled = uvSelectedFaceId != null && uvSelectedFaceId !in uvLockedFaceIds, modifier = Modifier.weight(1f)) { Text("اعمال روی وجه") }
                                 OutlinedButton(onClick = {
                                     uvFaceScale = 1f; uvOffsetU = 0f; uvOffsetV = 0f
                                 }, modifier = Modifier.weight(1f)) { Text("بازنشانی تنظیمات") }
@@ -731,6 +756,7 @@ fun GameModelStudioApp() {
                             )
                             Button(
                                 onClick = { previewView[0]?.packSelectedObjectUvs(uvPackingPadding) },
+                                enabled = uvLockedFaceIds.isEmpty(),
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("چیدمان خودکار جزیره‌های UV") }
                             Text("چیدمان خودکار همه جزیره‌های شیء را داخل محدوده ۰ تا ۱ مرتب می‌کند. ویرایش‌ها در تاریخچه بازگشت/تکرار ثبت می‌شوند.", color = Color.LightGray, fontSize = 10.sp)
