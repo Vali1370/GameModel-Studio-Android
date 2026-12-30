@@ -161,6 +161,18 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun rotateSelectedFaceUvs(degrees: Float) {
+        queueEvent {
+            val result = sceneRenderer.rotateSelectedFaceUvs(degrees)
+            val snapshot = sceneRenderer.selectedUvSnapshot()
+            post {
+                onMeshOperationResult?.invoke(result)
+                onUvSnapshotChanged?.invoke(snapshot.first, snapshot.second)
+            }
+        }
+        requestRender()
+    }
+
     fun beginUvCornerDrag() {
         queueEvent { sceneRenderer.beginUvCornerDrag() }
     }
@@ -679,6 +691,18 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         item.editableMesh = edited
         rebuildRenderMesh(item)
         return "مختصات UV وجه $faceId به‌روزرسانی شد."
+    }
+
+    fun rotateSelectedFaceUvs(degrees: Float): String {
+        val item = objects.getOrNull(selectedIndex) ?: return "ابتدا یک شیء انتخاب کنید"
+        val faceId = selectedFaceId ?: return "ابتدا حالت انتخاب وجه را فعال و یک وجه را انتخاب کنید"
+        val edited = runCatching {
+            UvEditing.rotateFace(item.editableMesh, faceId, degrees)
+        }.getOrElse { return "چرخش UV ناموفق بود: ${it.message ?: "زاویه نامعتبر"}" }
+        saveGeometryUndo()
+        item.editableMesh = edited
+        rebuildRenderMesh(item)
+        return "جزیره UV وجه $faceId به اندازه ${"%.1f".format(degrees)} درجه چرخانده شد."
     }
 
     private var uvCornerDragSnapshotSaved = false
