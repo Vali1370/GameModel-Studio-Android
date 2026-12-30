@@ -29,6 +29,7 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     var onElementPicked: ((String) -> Unit)? = null
     var onSelectionCountChanged: ((Int) -> Unit)? = null
     var onSelectedObjectsChanged: ((List<Int>) -> Unit)? = null
+    var onTextureMappingChanged: ((Float, Boolean) -> Unit)? = null
     var onMeshOperationResult: ((String) -> Unit)? = null
 
     init {
@@ -96,10 +97,12 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
                             val picked = sceneRenderer.pickElement(px, py, width.toFloat(), height.toFloat())
                             val count = sceneRenderer.selectedObjectCount()
                             val selected = sceneRenderer.selectedObjectIndices()
+                            val mapping = sceneRenderer.selectedTextureMapping()
                             post {
                                 onElementPicked?.invoke(picked)
                                 onSelectionCountChanged?.invoke(count)
                                 onSelectedObjectsChanged?.invoke(selected)
+                                onTextureMappingChanged?.invoke(mapping.first, mapping.second)
                             }
                         }
                     }
@@ -629,6 +632,11 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         saveGeometryUndo()
         item.editableMesh = generated
         return "UV خودکار برای ${generated.cornerUvs.size} گوشه از ${generated.faces.size} وجه ساخته شد"
+    }
+
+    fun selectedTextureMapping(): Pair<Float, Boolean> {
+        val item = objects.getOrNull(selectedIndex) ?: return 1f to false
+        return item.textureScale to item.textureFlipV
     }
 
     fun setTextureMapping(scale: Float, flipV: Boolean) {
