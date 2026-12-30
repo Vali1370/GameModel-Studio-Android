@@ -22,7 +22,9 @@ data class ProjectObject(
     val colorA: Float = 1f,
     val metallic: Float = 0f,
     val roughness: Float = 0.82f,
-    val textureData: String? = null
+    val textureData: String? = null,
+    val textureScale: Float = 1f,
+    val textureFlipV: Boolean = false
 )
 
 data class ProjectDocument(
@@ -73,6 +75,8 @@ object ProjectCodec {
                 .put("colorB", item.colorB).put("colorA", item.colorA)
                 .put("metallic", item.metallic).put("roughness", item.roughness)
                 .put("textureData", item.textureData)
+                .put("textureScale", item.textureScale)
+                .put("textureFlipV", item.textureFlipV)
             objects.put(JSONObject()
                 .put("name", item.name)
                 .put("transform", transform)
@@ -146,7 +150,9 @@ object ProjectCodec {
                 colorA = transform.optFiniteFloat("colorA", 1f),
                 metallic = transform.optFiniteFloat("metallic", 0f),
                 roughness = transform.optFiniteFloat("roughness", 0.82f),
-                textureData = transform.optString("textureData").takeIf { it.isNotBlank() }
+                textureData = transform.optString("textureData").takeIf { it.isNotBlank() },
+                textureScale = transform.optFiniteFloat("textureScale", 1f).also { require(it in 0.1f..8f) { "Texture scale must be between 0.1 and 8" } },
+                textureFlipV = transform.optBoolean("textureFlipV", false)
             ))
         }
         val selected = root.optInt("selectedObjectIndex", 0)
