@@ -33,6 +33,7 @@ object GlbExporter {
         val materials = JSONArray()
         val images = JSONArray()
         val textures = JSONArray()
+        val samplers = JSONArray()
         val nodes = JSONArray()
         val sceneNodes = JSONArray()
 
@@ -93,7 +94,12 @@ object GlbExporter {
                 val imageIndex = images.length()
                 images.put(JSONObject().put("name", "${item.name} Texture")
                     .put("bufferView", imageView).put("mimeType", "image/jpeg"))
-                textures.put(JSONObject().put("source", imageIndex))
+                textures.put(JSONObject().put("source", imageIndex).put("sampler", 0))
+                if (samplers.length() == 0) {
+                    samplers.put(JSONObject()
+                        .put("magFilter", 9729).put("minFilter", 9729)
+                        .put("wrapS", 33071).put("wrapT", 33071))
+                }
             }
 
             val indexOffset = appendInts(binary, geometry.indices)
@@ -156,6 +162,7 @@ object GlbExporter {
         if (images.length() > 0) {
             root.put("images", images)
             root.put("textures", textures)
+            root.put("samplers", samplers)
         }
 
         val jsonBytes = root.toString().toByteArray(Charsets.UTF_8)
