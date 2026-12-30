@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +22,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,6 +68,8 @@ fun GameModelStudioApp() {
     var uvFaceScale by remember { mutableFloatStateOf(1f) }
     var uvOffsetU by remember { mutableFloatStateOf(0f) }
     var uvOffsetV by remember { mutableFloatStateOf(0f) }
+    var uvSelectedFaceId by remember { mutableStateOf<Int?>(null) }
+    var uvCorners by remember { mutableStateOf(emptyList<MeshCornerUv>()) }
     val context = LocalContext.current
 
     val saveProjectLauncher = rememberLauncherForActivityResult(
@@ -192,6 +198,10 @@ fun GameModelStudioApp() {
                                 previewView[0] = view
                                 view.onElementPicked = { pickedElement = it }
                                 view.onMeshOperationResult = { meshOperationStatus = it }
+                                view.onUvSnapshotChanged = { faceId, corners ->
+                                    uvSelectedFaceId = faceId
+                                    uvCorners = corners
+                                }
                                 view.onSelectionCountChanged = { selectedObjectCount = it }
                                 view.onSelectedObjectsChanged = { selectedObjectIndices = it.toSet() }
                                 view.onTextureMappingChanged = { scale, flipV ->
@@ -509,6 +519,49 @@ fun GameModelStudioApp() {
                     Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("ویرایش UV وجه انتخاب‌شده", color = Color.White)
+                            Text("نقشه دوبعدی UV", color = Color.White)
+                            Canvas(
+                                modifier = Modifier.fillMaxWidth().height(190.dp)
+                                    .background(Color(0xFF101722), RoundedCornerShape(8.dp))
+                            ) {
+                                val left = 12f
+                                val top = 10f
+                                val size = minOf(this.size.width - 24f, this.size.height - 20f)
+                                for (step in 0..4) {
+                                    val x = left + size * step / 4f
+                                    val y = top + size * step / 4f
+                                    drawLine(Color(0xFF334155), Offset(x, top), Offset(x, top + size), 1f)
+                                    drawLine(Color(0xFF334155), Offset(left, y), Offset(left + size, y), 1f)
+                                }
+                                drawRect(
+                                    color = Color(0xFF64748B),
+                                    topLeft = Offset(left, top),
+                                    size = androidx.compose.ui.geometry.Size(size, size),
+                                    style = Stroke(width = 1.5f)
+                                )
+                                uvCorners.groupBy { it.faceId }.forEach { (faceId, corners) ->
+                                    if (corners.size >= 3) {
+                                        val path = Path()
+                                        corners.forEachIndexed { index, uv ->
+                                            val point = Offset(left + uv.u * size, top + (1f - uv.v) * size)
+                                            if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+                                        }
+                                        path.close()
+                                        drawPath(
+                                            path = path,
+                                            color = if (faceId == uvSelectedFaceId) Accent else Color(0xFF8A9AAF),
+                                            style = Stroke(width = if (faceId == uvSelectedFaceId) 3f else 1.4f)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                if (uvSelectedFaceId == null) "برای دیدن جزیره فعال، حالت Face را انتخاب و یک وجه را لمس کنید."
+                                else "وجه انتخاب‌شده: $uvSelectedFaceId  •  تعداد گوشه‌های UV: ${uvCorners.count { it.faceId == uvSelectedFaceId }}",
+                                color = Accent,
+                                fontSize = 11.sp
+                            )
+
                             Text("ابتدا حالت انتخاب را روی Face بگذارید و یک وجه را لمس کنید. سپس مقیاس و جابه‌جایی مختصات همان جزیره UV را تنظیم و اعمال کنید.", color = Color.LightGray, fontSize = 11.sp)
                             Text("مقیاس جزیره: ${"%.2f".format(uvFaceScale)}×", color = Color.LightGray, fontSize = 11.sp)
                             Slider(value = uvFaceScale, onValueChange = { uvFaceScale = it }, valueRange = 0.1f..3f)
