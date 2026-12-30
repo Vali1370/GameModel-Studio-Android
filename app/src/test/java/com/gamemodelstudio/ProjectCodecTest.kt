@@ -47,6 +47,8 @@ class ProjectCodecTest {
         assertEquals(original.colorB, restored.colorB, 0f)
         assertEquals(original.metallic, restored.metallic, 0f)
         assertEquals(original.roughness, restored.roughness, 0f)
+        assertEquals(original.textureScale, restored.textureScale, 0f)
+        assertEquals(original.textureFlipV, restored.textureFlipV)
         MeshTopology(restored.mesh)
     }
 
