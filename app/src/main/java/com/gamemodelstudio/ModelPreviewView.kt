@@ -161,6 +161,26 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun beginUvCornerDrag() {
+        queueEvent { sceneRenderer.beginUvCornerDrag() }
+    }
+
+    fun setSelectedFaceCornerUv(faceId: Int, vertexId: Int, u: Float, v: Float) {
+        queueEvent {
+            val result = sceneRenderer.setFaceCornerUv(faceId, vertexId, u, v)
+            val snapshot = sceneRenderer.selectedUvSnapshot()
+            post {
+                if (result.isNotEmpty()) onMeshOperationResult?.invoke(result)
+                onUvSnapshotChanged?.invoke(snapshot.first, snapshot.second)
+            }
+        }
+        requestRender()
+    }
+
+    fun endUvCornerDrag() {
+        queueEvent { sceneRenderer.endUvCornerDrag() }
+    }
+
     fun generatePlanarUvs() {
         queueEvent {
             val result = sceneRenderer.generatePlanarUvs()
@@ -659,6 +679,31 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         item.editableMesh = edited
         rebuildRenderMesh(item)
         return "مختصات UV وجه $faceId به‌روزرسانی شد."
+    }
+
+    private var uvCornerDragSnapshotSaved = false
+
+    fun beginUvCornerDrag() {
+        uvCornerDragSnapshotSaved = false
+    }
+
+    fun endUvCornerDrag() {
+        uvCornerDragSnapshotSaved = false
+    }
+
+    fun setFaceCornerUv(faceId: Int, vertexId: Int, u: Float, v: Float): String {
+        val item = objects.getOrNull(selectedIndex) ?: return "ابتدا یک شیء انتخاب کنید"
+        if (selectedFaceId != faceId) return "وجه انتخاب‌شده تغییر کرده است"
+        val edited = runCatching {
+            UvEditing.setCorner(item.editableMesh, faceId, vertexId, u, v)
+        }.getOrElse { return "ویرایش گوشه UV ناموفق بود: ${it.message ?: "مختصات نامعتبر"}" }
+        if (!uvCornerDragSnapshotSaved) {
+            saveGeometryUndo()
+            uvCornerDragSnapshotSaved = true
+        }
+        item.editableMesh = edited
+        rebuildRenderMesh(item)
+        return ""
     }
 
     fun selectedUvSnapshot(): Pair<Int?, List<MeshCornerUv>> {
