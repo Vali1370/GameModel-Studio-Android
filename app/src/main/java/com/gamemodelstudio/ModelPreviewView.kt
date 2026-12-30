@@ -146,6 +146,14 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun transformSelectedFaceUvs(scale: Float, offsetU: Float, offsetV: Float) {
+        queueEvent {
+            val result = sceneRenderer.transformSelectedFaceUvs(scale, offsetU, offsetV)
+            post { onMeshOperationResult?.invoke(result) }
+        }
+        requestRender()
+    }
+
     fun generatePlanarUvs() {
         queueEvent {
             val result = sceneRenderer.generatePlanarUvs()
@@ -632,6 +640,18 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         saveGeometryUndo()
         item.editableMesh = generated
         return "UV خودکار برای ${generated.cornerUvs.size} گوشه از ${generated.faces.size} وجه ساخته شد"
+    }
+
+    fun transformSelectedFaceUvs(scale: Float, offsetU: Float, offsetV: Float): String {
+        val item = objects.getOrNull(selectedIndex) ?: return "ابتدا یک شیء انتخاب کنید"
+        val faceId = selectedFaceId ?: return "ابتدا حالت انتخاب وجه را فعال و یک وجه را انتخاب کنید"
+        val edited = runCatching {
+            UvEditing.transformFace(item.editableMesh, faceId, scale, offsetU, offsetV)
+        }.getOrElse { return "ویرایش UV ناموفق بود: ${it.message ?: "مختصات نامعتبر"}" }
+        saveGeometryUndo()
+        item.editableMesh = edited
+        rebuildRenderMesh(item)
+        return "مختصات UV وجه $faceId به‌روزرسانی شد."
     }
 
     fun selectedTextureMapping(): Pair<Float, Boolean> {
