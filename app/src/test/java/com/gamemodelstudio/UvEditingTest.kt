@@ -107,4 +107,25 @@ class UvEditingTest {
             UvEditing.rotateFace(source, 0, Float.POSITIVE_INFINITY)
         }
     }
+
+    @Test fun packedUvIslandBoundsDoNotOverlap() {
+        val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
+        val packed = UvEditing.packIslands(source, padding = 0.01f)
+        val bounds = packed.faces.map { face ->
+            val uvs = packed.cornerUvs.filter { it.faceId == face.id }
+            floatArrayOf(
+                uvs.minOf { it.u }, uvs.minOf { it.v },
+                uvs.maxOf { it.u }, uvs.maxOf { it.v }
+            )
+        }
+        for (i in bounds.indices) {
+            for (j in i + 1 until bounds.size) {
+                val a = bounds[i]
+                val b = bounds[j]
+                val separated = a[2] <= b[0] || b[2] <= a[0] ||
+                    a[3] <= b[1] || b[3] <= a[1]
+                assert(separated) { "Packed UV island bounds $i and $j overlap" }
+            }
+        }
+    }
 }
