@@ -188,10 +188,16 @@ class GlbExporterTest {
         val uvStart = binStart + uvView.getInt("byteOffset")
         val uvs = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN)
         uvs.position(uvStart)
-        val u = uvs.float
-        val v = uvs.float
-        assertEquals(0.5f, u, 0.0001f)
-        assertEquals(1f, v, 0.0001f)
+        val exportedU = mutableListOf<Float>()
+        val exportedV = mutableListOf<Float>()
+        repeat(uvAccessor.getInt("count")) {
+            exportedU += uvs.float
+            exportedV += uvs.float
+        }
+        assertEquals(-0.5f, exportedU.minOrNull() ?: 0f, 0.0001f)
+        assertEquals(1.5f, exportedU.maxOrNull() ?: 0f, 0.0001f)
+        assertEquals(0f, exportedV.minOrNull() ?: -1f, 0.0001f)
+        assertEquals(1f, exportedV.maxOrNull() ?: 0f, 0.0001f)
     }
 
 
