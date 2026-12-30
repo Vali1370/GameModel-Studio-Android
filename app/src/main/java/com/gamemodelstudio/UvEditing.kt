@@ -2,6 +2,28 @@ package com.gamemodelstudio
 
 /** Non-destructive per-face UV island transforms. */
 object UvEditing {
+    fun setCorner(
+        source: MeshData,
+        faceId: Int,
+        vertexId: Int,
+        u: Float,
+        v: Float
+    ): MeshData {
+        require(u.isFinite() && v.isFinite()) { "UV coordinates must be finite" }
+        require(source.faces.any { it.id == faceId && vertexId in it.vertexIds }) {
+            "Selected face corner was not found"
+        }
+        val mapped = if (source.cornerUvs.isEmpty()) MeshOperations.generatePlanarUvs(source) else source
+        val keyExists = mapped.cornerUvs.any { it.faceId == faceId && it.vertexId == vertexId }
+        require(keyExists) { "Selected face corner has no UV coordinates" }
+        val updated = mapped.cornerUvs.map { uv ->
+            if (uv.faceId == faceId && uv.vertexId == vertexId) {
+                uv.copy(u = u.coerceIn(0f, 1f), v = v.coerceIn(0f, 1f))
+            } else uv
+        }
+        return MeshData(mapped.vertices, mapped.faces, updated)
+    }
+
     fun transformFace(
         source: MeshData,
         faceId: Int,
