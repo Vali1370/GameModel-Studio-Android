@@ -105,6 +105,41 @@ class UvEditingTest {
         assertEquals(source.cornerUvs.filter { it.faceId != face.id }, moved.cornerUvs.filter { it.faceId != face.id })
     }
 
+    @Test fun translatesMultipleSelectedIslandsTogetherAndPreservesOthers() {
+        val source = UvEditing.packIslands(
+            MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube")),
+            padding = 0.01f
+        )
+        val selected = source.faces.take(2).map { it.id }.toSet()
+        val beforeSelected = source.cornerUvs.filter { it.faceId in selected }
+        val beforeOther = source.cornerUvs.filter { it.faceId !in selected }
+        val maxU = beforeSelected.maxOf { it.u }
+        val maxV = beforeSelected.maxOf { it.v }
+        val expectedU = minOf(0.03f, 1f - maxU)
+        val expectedV = minOf(0.02f, 1f - maxV)
+
+        val moved = UvEditing.translateFaces(source, selected, 0.03f, 0.02f)
+        val afterSelected = moved.cornerUvs.filter { it.faceId in selected }
+
+        assertEquals(beforeOther, moved.cornerUvs.filter { it.faceId !in selected })
+        assertEquals(beforeSelected.size, afterSelected.size)
+        beforeSelected.zip(afterSelected).forEach { (before, after) ->
+            assertEquals(expectedU, after.u - before.u, 0.0001f)
+            assertEquals(expectedV, after.v - before.v, 0.0001f)
+        }
+        assert(moved.cornerUvs.all { it.u in 0f..1f && it.v in 0f..1f })
+    }
+
+    @Test fun rejectsEmptyOrUnknownUvIslandGroup() {
+        val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
+        assertThrows(IllegalArgumentException::class.java) {
+            UvEditing.translateFaces(source, emptySet(), 0.1f, 0.1f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            UvEditing.translateFaces(source, setOf(999), 0.1f, 0.1f)
+        }
+    }
+
     @Test fun rotatesOnlySelectedFaceIsland() {
         val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
         val other = source.cornerUvs.filter { it.faceId != 0 }
