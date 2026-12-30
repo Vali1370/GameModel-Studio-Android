@@ -733,7 +733,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                     scaleX = item.scaleX, scaleY = item.scaleY, scaleZ = item.scaleZ,
                     colorR = item.colorR, colorG = item.colorG, colorB = item.colorB, colorA = item.colorA,
                     metallic = item.metallic, roughness = item.roughness,
-                    textureData = item.textureData
+                    textureData = item.textureData,
+                    textureScale = item.textureScale, textureFlipV = item.textureFlipV
                 )
             },
             selectedObjectIndex = if (objects.isEmpty()) 0 else selectedIndex
@@ -753,7 +754,8 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                 scaleX = saved.scaleX, scaleY = saved.scaleY, scaleZ = saved.scaleZ,
                 colorR = saved.colorR, colorG = saved.colorG, colorB = saved.colorB, colorA = saved.colorA,
                 metallic = saved.metallic, roughness = saved.roughness,
-                textureData = saved.textureData
+                textureData = saved.textureData,
+                textureScale = saved.textureScale, textureFlipV = saved.textureFlipV
             )
             rebuildRenderMesh(item)
             item.textureData?.let { encoded -> item.textureId = uploadTexture(encoded) }
