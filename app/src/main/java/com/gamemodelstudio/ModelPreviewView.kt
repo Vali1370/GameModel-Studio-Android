@@ -125,6 +125,11 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         queueEvent { sceneRenderer.setTool(tool) }
     }
 
+    fun setTextureMapping(scale: Float, flipV: Boolean) {
+        queueEvent { sceneRenderer.setTextureMapping(scale, flipV) }
+        requestRender()
+    }
+
     fun setSelectedTexture(encodedImage: String?, callback: (String) -> Unit = {}) {
         queueEvent {
             val result = sceneRenderer.setSelectedTexture(encodedImage)
@@ -305,6 +310,8 @@ private data class SceneObject(
     var metallic: Float = 0f,
     var roughness: Float = 0.82f,
     var textureData: String? = null,
+    var textureScale: Float = 1f,
+    var textureFlipV: Boolean = false,
     var textureId: Int = 0,
     var textureVertices: FloatBuffer? = null,
     var textureVertexCount: Int = 0
@@ -464,7 +471,11 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
                 points.forEach { point ->
                     val uv = idByPosition[point]?.let { faceUvs[it] }
                     texturedVertices.add(point.x); texturedVertices.add(point.y); texturedVertices.add(point.z)
-                    texturedVertices.add(uv?.first ?: 0f); texturedVertices.add(uv?.second ?: 0f)
+                    val rawU = uv?.first ?: 0f
+                    val rawV = uv?.second ?: 0f
+                    val mappedU = (0.5f + (rawU - 0.5f) * item.textureScale)
+                    val mappedV = if (item.textureFlipV) 1f - rawV else rawV
+                    texturedVertices.add(mappedU); texturedVertices.add(mappedV)
                 }
             }
         }
@@ -618,6 +629,13 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         saveGeometryUndo()
         item.editableMesh = generated
         return "UV خودکار برای ${generated.cornerUvs.size} گوشه از ${generated.faces.size} وجه ساخته شد"
+    }
+
+    fun setTextureMapping(scale: Float, flipV: Boolean) {
+        val item = objects.getOrNull(selectedIndex) ?: return
+        item.textureScale = scale.coerceIn(0.1f, 8f)
+        item.textureFlipV = flipV
+        rebuildRenderMesh(item)
     }
 
     fun setSelectedTexture(encodedImage: String?): String {
