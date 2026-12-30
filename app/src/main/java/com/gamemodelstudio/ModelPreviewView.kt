@@ -201,6 +201,18 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun translateSelectedFaceUvs(faceId: Int, deltaU: Float, deltaV: Float) {
+        queueEvent {
+            val result = sceneRenderer.translateFaceUvs(faceId, deltaU, deltaV)
+            val snapshot = sceneRenderer.selectedUvSnapshot()
+            post {
+                if (result.isNotEmpty()) onMeshOperationResult?.invoke(result)
+                onUvSnapshotChanged?.invoke(snapshot.first, snapshot.second)
+            }
+        }
+        requestRender()
+    }
+
     fun endUvCornerDrag() {
         queueEvent { sceneRenderer.endUvCornerDrag() }
     }
@@ -735,6 +747,21 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
 
     fun endUvCornerDrag() {
         uvCornerDragSnapshotSaved = false
+    }
+
+    fun translateFaceUvs(faceId: Int, deltaU: Float, deltaV: Float): String {
+        val item = objects.getOrNull(selectedIndex) ?: return "ابتدا یک شیء انتخاب کنید"
+        if (selectedFaceId != faceId) return "وجه انتخاب‌شده تغییر کرده است"
+        val edited = runCatching {
+            UvEditing.translateFace(item.editableMesh, faceId, deltaU, deltaV)
+        }.getOrElse { return "جابه‌جایی جزیره UV ناموفق بود: ${it.message ?: "مختصات نامعتبر"}" }
+        if (!uvCornerDragSnapshotSaved) {
+            saveGeometryUndo()
+            uvCornerDragSnapshotSaved = true
+        }
+        item.editableMesh = edited
+        rebuildRenderMesh(item)
+        return ""
     }
 
     fun setFaceCornerUv(faceId: Int, vertexId: Int, u: Float, v: Float): String {
