@@ -72,4 +72,20 @@ class UvEditingTest {
             UvEditing.setCorner(source, target.faceId, target.vertexId, Float.NaN, 0.5f)
         }
     }
+
+    @Test fun rotatesOnlySelectedFaceIsland() {
+        val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
+        val other = source.cornerUvs.filter { it.faceId != 0 }
+        val before = source.cornerUvs.filter { it.faceId == 0 }
+        val rotated = UvEditing.rotateFace(source, 0, 90f)
+        assertEquals(other, rotated.cornerUvs.filter { it.faceId != 0 })
+        assertNotEquals(before, rotated.cornerUvs.filter { it.faceId == 0 })
+    }
+
+    @Test fun rejectsInvalidRotation() {
+        val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
+        assertThrows(IllegalArgumentException::class.java) {
+            UvEditing.rotateFace(source, 0, Float.POSITIVE_INFINITY)
+        }
+    }
 }
