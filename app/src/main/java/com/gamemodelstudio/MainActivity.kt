@@ -26,11 +26,38 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+
+
+private fun findUvFaceAtPoint(
+    corners: List<MeshCornerUv>,
+    x: Float,
+    y: Float,
+    left: Float,
+    top: Float,
+    mapSize: Float
+): Int? {
+    if (mapSize <= 0f) return null
+    return corners.groupBy { it.faceId }.entries.firstOrNull { (_, faceCorners) ->
+        if (faceCorners.size < 3) return@firstOrNull false
+        val points = faceCorners.map { Offset(left + it.u * mapSize, top + (1f - it.v) * mapSize) }
+        var inside = false
+        var j = points.lastIndex
+        for (i in points.indices) {
+            val a = points[i]
+            val b = points[j]
+            if ((a.y > y) != (b.y > y) &&
+                x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside
+            j = i
+        }
+        inside
+    }?.key
+}
 
 private val StudioBg = Color(0xFF10141D)
 private val Panel = Color(0xFF1A2230)
@@ -76,6 +103,8 @@ fun GameModelStudioApp() {
     var uvCorners by remember { mutableStateOf(emptyList<MeshCornerUv>()) }
     var uvDraggedVertexId by remember { mutableStateOf<Int?>(null) }
     var uvMoveIslandMode by remember { mutableStateOf(false) }
+    var uvGroupSelectMode by remember { mutableStateOf(false) }
+    var uvSelectedFaceIds by remember { mutableStateOf(setOf<Int>()) }
     val context = LocalContext.current
 
     val saveProjectLauncher = rememberLauncherForActivityResult(
@@ -526,19 +555,48 @@ fun GameModelStudioApp() {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("ویرایش UV وجه انتخاب‌شده", color = Color.White)
                             Text(if (uvMoveIslandMode) "حالت جابه‌جایی جزیره: وجه انتخاب‌شده را بکشید" else "نقشه دوبعدی UV — برای جابه‌جایی گوشه‌ها آن‌ها را لمس و بکشید", color = Color.White)
-                            FilterChip(
-                                selected = uvMoveIslandMode,
-                                onClick = { uvMoveIslandMode = !uvMoveIslandMode; uvDraggedVertexId = null },
-                                label = { Text(if (uvMoveIslandMode) "جابه‌جایی کل جزیره: روشن" else "جابه‌جایی کل جزیره: خاموش") }
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = uvMoveIslandMode,
+                                    onClick = { uvMoveIslandMode = !uvMoveIslandMode; uvDraggedVertexId = null },
+                                    label = { Text(if (uvMoveIslandMode) "جابه‌جایی جزیره: روشن" else "جابه‌جایی جزیره: خاموش") }
+                                )
+                                FilterChip(
+                                    selected = uvGroupSelectMode,
+                                    onClick = {
+                                        uvGroupSelectMode = !uvGroupSelectMode
+                                        uvSelectedFaceIds = uvSelectedFaceIds.ifEmpty { setOfNotNull(uvSelectedFaceId) }
+                                    },
+                                    label = { Text(if (uvGroupSelectMode) "انتخاب گروهی: روشن" else "انتخاب گروهی: خاموش") }
+                                )
+                            }
+                            if (uvGroupSelectMode) {
+                                Text("برای افزودن یا برداشتن جزیره‌ها، روی آن‌ها ضربه بزنید؛ سپس حالت جابه‌جایی را روشن و یکی از آن‌ها را بکشید.",
+                                    color = Color.LightGray, fontSize = 11.sp)
+                            }
                             Canvas(
                                 modifier = Modifier.fillMaxWidth().height(190.dp)
                                     .background(Color(0xFF101722), RoundedCornerShape(8.dp))
-                                    .pointerInput(uvSelectedFaceId, uvMoveIslandMode) {
+                                    .pointerInput(uvCorners, uvGroupSelectMode) {
+                                        detectTapGestures { touch ->
+                                            val left = 12f
+                                            val top = 10f
+                                            val mapSize = minOf(size.width - 24f, size.height - 20f)
+                                            val faceId = findUvFaceAtPoint(uvCorners, touch.x, touch.y, left, top, mapSize)
+                                            if (faceId != null) {
+                                                uvSelectedFaceIds = if (uvGroupSelectMode) {
+                                                    if (faceId in uvSelectedFaceIds) uvSelectedFaceIds - faceId
+                                                    else uvSelectedFaceIds + faceId
+                                                } else setOf(faceId)
+                                            }
+                                        }
+                                    }
+                                    .pointerInput(uvSelectedFaceId, uvMoveIslandMode, uvSelectedFaceIds) {
                                         detectDragGestures(
                                             onDragStart = { touch ->
                                                 val faceId = uvSelectedFaceId
-                                                if (uvMoveIslandMode && faceId != null) {
+                                                val movingIds = uvSelectedFaceIds.ifEmpty { setOfNotNull(faceId) }
+                                                if (uvMoveIslandMode && movingIds.isNotEmpty()) {
                                                     uvDraggedVertexId = -1
                                                     previewView[0]?.beginUvCornerDrag()
                                                 } else if (faceId != null) {
@@ -569,13 +627,14 @@ fun GameModelStudioApp() {
                                             },
                                             onDrag = { change, dragAmount ->
                                                 val faceId = uvSelectedFaceId
+                                                val movingIds = uvSelectedFaceIds.ifEmpty { setOfNotNull(faceId) }
                                                 val vertexId = uvDraggedVertexId
-                                                if (faceId != null && vertexId != null) {
+                                                if (vertexId != null && ((uvMoveIslandMode && movingIds.isNotEmpty()) || faceId != null)) {
                                                     change.consume()
                                                     val mapSize = minOf(size.width - 24f, size.height - 20f).coerceAtLeast(1f)
                                                     if (uvMoveIslandMode && vertexId == -1) {
-                                                        previewView[0]?.translateSelectedFaceUvs(faceId, dragAmount.x / mapSize, -dragAmount.y / mapSize)
-                                                    } else {
+                                                        previewView[0]?.translateSelectedUvIslands(movingIds, dragAmount.x / mapSize, -dragAmount.y / mapSize)
+                                                    } else if (faceId != null) {
                                                         val left = 12f
                                                         val top = 10f
                                                         val u = ((change.position.x - left) / mapSize).coerceIn(0f, 1f)
@@ -612,10 +671,10 @@ fun GameModelStudioApp() {
                                         path.close()
                                         drawPath(
                                             path = path,
-                                            color = if (faceId == uvSelectedFaceId) Accent else Color(0xFF8A9AAF),
-                                            style = Stroke(width = if (faceId == uvSelectedFaceId) 3f else 1.4f)
+                                            color = if (faceId in uvSelectedFaceIds || faceId == uvSelectedFaceId) Accent else Color(0xFF8A9AAF),
+                                            style = Stroke(width = if (faceId in uvSelectedFaceIds || faceId == uvSelectedFaceId) 3f else 1.4f)
                                         )
-                                        if (faceId == uvSelectedFaceId) corners.forEach { uv ->
+                                        if (faceId in uvSelectedFaceIds || faceId == uvSelectedFaceId) corners.forEach { uv ->
                                             val point = Offset(left + uv.u * mapSize, top + (1f - uv.v) * mapSize)
                                             drawCircle(
                                                 color = if (uv.vertexId == uvDraggedVertexId) Color.Yellow else Color.White,
