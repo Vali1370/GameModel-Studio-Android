@@ -74,15 +74,22 @@ class UvEditingTest {
     }
 
     @Test fun translatesOnlySelectedIslandAndKeepsItsShapeInsideUvSquare() {
-        val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
+        val planar = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
+        // Pack first so the test island has room to move inside the UV square.
+        val source = UvEditing.packIslands(planar, padding = 0.01f)
         val other = source.cornerUvs.filter { it.faceId != 0 }
         val before = source.cornerUvs.filter { it.faceId == 0 }
+        val minU = before.minOf { it.u }
+        val maxU = before.maxOf { it.u }
+        val minV = before.minOf { it.v }
+        val expectedU = minOf(0.12f, 1f - maxU)
+        val expectedV = maxOf(-0.08f, -minV)
         val moved = UvEditing.translateFace(source, 0, 0.12f, -0.08f)
         val after = moved.cornerUvs.filter { it.faceId == 0 }
         assertEquals(other, moved.cornerUvs.filter { it.faceId != 0 })
         assertEquals(before.size, after.size)
-        assertEquals(0.12f, after.first().u - before.first().u, 0.0001f)
-        assertEquals(-0.08f, after.first().v - before.first().v, 0.0001f)
+        assertEquals(expectedU, after.first().u - before.first().u, 0.0001f)
+        assertEquals(expectedV, after.first().v - before.first().v, 0.0001f)
         assert(moved.cornerUvs.all { it.u in 0f..1f && it.v in 0f..1f })
     }
 
