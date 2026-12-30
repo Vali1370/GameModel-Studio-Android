@@ -48,7 +48,7 @@ object UvEditing {
         return MeshData(mapped.vertices, mapped.faces, transformed)
     }
 
-    /** Packs per-face UV islands into the unit square using a deterministic shelf layout. */
+    /** Packs per-face UV islands into the unit square, allowing 90-degree island rotation. */
     fun packIslands(source: MeshData, padding: Float = 0.004f): MeshData {
         require(padding.isFinite() && padding >= 0f && padding < 0.1f) {
             "UV packing padding must be between 0 and 0.1"
@@ -64,23 +64,36 @@ object UvEditing {
         }
         if (islands.isEmpty()) return mapped
 
-        data class Placement(val island: IslandBounds, val x: Float, val y: Float)
+        data class Placement(
+            val island: IslandBounds,
+            val x: Float,
+            val y: Float,
+            val rotated: Boolean
+        )
         fun layout(scale: Float): List<Placement>? {
             val result = mutableListOf<Placement>()
             var x = 0f
             var y = 0f
             var rowHeight = 0f
             for (island in islands.sortedByDescending { (it.maxV - it.minV) * (it.maxU - it.minU) }) {
-                val width = (island.maxU - island.minU) * scale + padding
-                val height = (island.maxV - island.minV) * scale + padding
-                if (width > 1f || height > 1f) return null
-                if (x + width > 1f) {
+                val originalWidth = (island.maxU - island.minU) * scale
+                val originalHeight = (island.maxV - island.minV) * scale
+                val options = listOf(
+                    Triple(originalWidth + padding, originalHeight + padding, false),
+                    Triple(originalHeight + padding, originalWidth + padding, true)
+                )
+                var fitting = options.filter { (w, h, _) -> w <= 1f && h <= 1f && x + w <= 1f }
+                if (fitting.isEmpty()) {
                     x = 0f
                     y += rowHeight
                     rowHeight = 0f
+                    fitting = options.filter { (w, h, _) -> w <= 1f && h <= 1f && y + h <= 1f }
                 }
-                if (y + height > 1f) return null
-                result += Placement(island, x + padding / 2f, y + padding / 2f)
+                if (fitting.isEmpty()) return null
+                val chosen = fitting.minBy { it.second }
+                val width = chosen.first
+                val height = chosen.second
+                result += Placement(island, x + padding / 2f, y + padding / 2f, chosen.third)
                 x += width
                 rowHeight = maxOf(rowHeight, height)
             }
@@ -102,10 +115,17 @@ object UvEditing {
         val packed = mapped.cornerUvs.map { uv ->
             val placement = placements[uv.faceId] ?: return@map uv
             val bounds = placement.island
-            uv.copy(
-                u = placement.x + (uv.u - bounds.minU) * low,
-                v = placement.y + (uv.v - bounds.minV) * low
-            )
+            if (placement.rotated) {
+                uv.copy(
+                    u = placement.x + (bounds.maxV - uv.v) * low,
+                    v = placement.y + (uv.u - bounds.minU) * low
+                )
+            } else {
+                uv.copy(
+                    u = placement.x + (uv.u - bounds.minU) * low,
+                    v = placement.y + (uv.v - bounds.minV) * low
+                )
+            }
         }
         return MeshData(mapped.vertices, mapped.faces, packed)
     }
