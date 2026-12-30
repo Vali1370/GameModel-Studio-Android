@@ -650,7 +650,11 @@ fun GameModelStudioApp() {
                                     uvFaceScale = 1f; uvOffsetU = 0f; uvOffsetV = 0f
                                 }, modifier = Modifier.weight(1f)) { Text("بازنشانی تنظیمات") }
                             }
-                            Text("ویرایش UV در تاریخچه بازگشت/تکرار هندسه ثبت می‌شود.", color = Color.LightGray, fontSize = 10.sp)
+                            Button(
+                                onClick = { previewView[0]?.packSelectedObjectUvs() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("چیدمان خودکار جزیره‌های UV") }
+                            Text("چیدمان خودکار همه جزیره‌های شیء را داخل محدوده ۰ تا ۱ مرتب می‌کند. ویرایش‌ها در تاریخچه بازگشت/تکرار ثبت می‌شوند.", color = Color.LightGray, fontSize = 10.sp)
                         }
                     }
                 }
