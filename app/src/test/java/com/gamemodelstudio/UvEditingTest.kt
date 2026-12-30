@@ -32,3 +32,44 @@ class UvEditingTest {
         }
     }
 }
+
+    @Test fun editsOnlyOneCornerAndPreservesOtherFaceIslands() {
+        val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
+        val target = source.cornerUvs.first { it.faceId == 0 }
+        val beforeOtherFaces = source.cornerUvs.filter { it.faceId != 0 }
+        val beforeOtherCorners = source.cornerUvs.filterNot {
+            it.faceId == target.faceId && it.vertexId == target.vertexId
+        }
+        val edited = UvEditing.setCorner(source, target.faceId, target.vertexId, 0.23f, 0.71f)
+        val changed = edited.cornerUvs.first {
+            it.faceId == target.faceId && it.vertexId == target.vertexId
+        }
+        assertEquals(0.23f, changed.u, 0.0001f)
+        assertEquals(0.71f, changed.v, 0.0001f)
+        assertEquals(beforeOtherFaces, edited.cornerUvs.filter { it.faceId != 0 })
+        assertEquals(beforeOtherCorners, edited.cornerUvs.filterNot {
+            it.faceId == target.faceId && it.vertexId == target.vertexId
+        })
+    }
+
+    @Test fun clampsDraggedCornerToUvSquare() {
+        val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
+        val target = source.cornerUvs.first()
+        val edited = UvEditing.setCorner(source, target.faceId, target.vertexId, -2f, 3f)
+        val changed = edited.cornerUvs.first {
+            it.faceId == target.faceId && it.vertexId == target.vertexId
+        }
+        assertEquals(0f, changed.u, 0f)
+        assertEquals(1f, changed.v, 0f)
+    }
+
+    @Test fun rejectsMissingCornerAndNonFiniteCoordinates() {
+        val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
+        assertThrows(IllegalArgumentException::class.java) {
+            UvEditing.setCorner(source, 999, 999, 0.5f, 0.5f)
+        }
+        val target = source.cornerUvs.first()
+        assertThrows(IllegalArgumentException::class.java) {
+            UvEditing.setCorner(source, target.faceId, target.vertexId, Float.NaN, 0.5f)
+        }
+    }
