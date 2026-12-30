@@ -526,7 +526,7 @@ fun GameModelStudioApp() {
                             Canvas(
                                 modifier = Modifier.fillMaxWidth().height(190.dp)
                                     .background(Color(0xFF101722), RoundedCornerShape(8.dp))
-                                    .pointerInput(uvCorners, uvSelectedFaceId) {
+                                    .pointerInput(uvSelectedFaceId) {
                                         detectDragGestures(
                                             onDragStart = { touch ->
                                                 val faceId = uvSelectedFaceId
