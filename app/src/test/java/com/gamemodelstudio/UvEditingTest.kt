@@ -82,6 +82,25 @@ class UvEditingTest {
         assertNotEquals(before, rotated.cornerUvs.filter { it.faceId == 0 })
     }
 
+    @Test fun packsAllFaceIslandsInsideUvSquare() {
+        val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
+        val packed = UvEditing.packIslands(source)
+        assertEquals(source.faces.size, packed.faces.size)
+        assertEquals(source.vertices.size, packed.vertices.size)
+        assertEquals(source.cornerUvs.size, packed.cornerUvs.size)
+        assert(packed.cornerUvs.all { it.u in 0f..1f && it.v in 0f..1f })
+        assertEquals(source.cornerUvs.map { it.faceId to it.vertexId }, packed.cornerUvs.map { it.faceId to it.vertexId })
+    }
+
+    @Test fun packGeneratesMissingUvsAndRejectsInvalidPadding() {
+        val source = MeshPrimitiveFactory.create("Cube")
+        val packed = UvEditing.packIslands(source)
+        assertEquals(source.faces.sumOf { it.vertexIds.size }, packed.cornerUvs.size)
+        assertThrows(IllegalArgumentException::class.java) {
+            UvEditing.packIslands(source, Float.NaN)
+        }
+    }
+
     @Test fun rejectsInvalidRotation() {
         val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
         assertThrows(IllegalArgumentException::class.java) {
