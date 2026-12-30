@@ -75,6 +75,7 @@ fun GameModelStudioApp() {
     var uvSelectedFaceId by remember { mutableStateOf<Int?>(null) }
     var uvCorners by remember { mutableStateOf(emptyList<MeshCornerUv>()) }
     var uvDraggedVertexId by remember { mutableStateOf<Int?>(null) }
+    var uvMoveIslandMode by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     val saveProjectLauncher = rememberLauncherForActivityResult(
@@ -524,15 +525,23 @@ fun GameModelStudioApp() {
                     Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("ویرایش UV وجه انتخاب‌شده", color = Color.White)
-                            Text("نقشه دوبعدی UV — برای جابه‌جایی گوشه‌ها آن‌ها را لمس و بکشید", color = Color.White)
+                            Text(if (uvMoveIslandMode) "حالت جابه‌جایی جزیره: وجه انتخاب‌شده را بکشید" else "نقشه دوبعدی UV — برای جابه‌جایی گوشه‌ها آن‌ها را لمس و بکشید", color = Color.White)
+                            FilterChip(
+                                selected = uvMoveIslandMode,
+                                onClick = { uvMoveIslandMode = !uvMoveIslandMode; uvDraggedVertexId = null },
+                                label = { Text(if (uvMoveIslandMode) "جابه‌جایی کل جزیره: روشن" else "جابه‌جایی کل جزیره: خاموش") }
+                            )
                             Canvas(
                                 modifier = Modifier.fillMaxWidth().height(190.dp)
                                     .background(Color(0xFF101722), RoundedCornerShape(8.dp))
-                                    .pointerInput(uvSelectedFaceId) {
+                                    .pointerInput(uvSelectedFaceId, uvMoveIslandMode) {
                                         detectDragGestures(
                                             onDragStart = { touch ->
                                                 val faceId = uvSelectedFaceId
-                                                if (faceId != null) {
+                                                if (uvMoveIslandMode && faceId != null) {
+                                                    uvDraggedVertexId = -1
+                                                    previewView[0]?.beginUvCornerDrag()
+                                                } else if (faceId != null) {
                                                     val left = 12f
                                                     val top = 10f
                                                     val mapSize = minOf(size.width - 24f, size.height - 20f)
@@ -558,17 +567,21 @@ fun GameModelStudioApp() {
                                                 if (uvDraggedVertexId != null) previewView[0]?.endUvCornerDrag()
                                                 uvDraggedVertexId = null
                                             },
-                                            onDrag = { change, _ ->
+                                            onDrag = { change, dragAmount ->
                                                 val faceId = uvSelectedFaceId
                                                 val vertexId = uvDraggedVertexId
                                                 if (faceId != null && vertexId != null) {
                                                     change.consume()
-                                                    val left = 12f
-                                                    val top = 10f
                                                     val mapSize = minOf(size.width - 24f, size.height - 20f).coerceAtLeast(1f)
-                                                    val u = ((change.position.x - left) / mapSize).coerceIn(0f, 1f)
-                                                    val v = (1f - (change.position.y - top) / mapSize).coerceIn(0f, 1f)
-                                                    previewView[0]?.setSelectedFaceCornerUv(faceId, vertexId, u, v)
+                                                    if (uvMoveIslandMode && vertexId == -1) {
+                                                        previewView[0]?.translateSelectedFaceUvs(faceId, dragAmount.x / mapSize, -dragAmount.y / mapSize)
+                                                    } else {
+                                                        val left = 12f
+                                                        val top = 10f
+                                                        val u = ((change.position.x - left) / mapSize).coerceIn(0f, 1f)
+                                                        val v = (1f - (change.position.y - top) / mapSize).coerceIn(0f, 1f)
+                                                        previewView[0]?.setSelectedFaceCornerUv(faceId, vertexId, u, v)
+                                                    }
                                                 }
                                             }
                                         )
