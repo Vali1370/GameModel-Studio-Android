@@ -61,6 +61,9 @@ fun GameModelStudioApp() {
     var textureStatus by remember { mutableStateOf("برای شیء انتخاب‌شده تصویر بافتی تعیین نشده است.") }
     var textureScale by remember { mutableFloatStateOf(1f) }
     var textureFlipV by remember { mutableStateOf(false) }
+    var uvFaceScale by remember { mutableFloatStateOf(1f) }
+    var uvOffsetU by remember { mutableFloatStateOf(0f) }
+    var uvOffsetV by remember { mutableFloatStateOf(0f) }
     val context = LocalContext.current
 
     val saveProjectLauncher = rememberLauncherForActivityResult(
@@ -499,6 +502,29 @@ fun GameModelStudioApp() {
                                 Text("ساخت UV خودکار برای شیء انتخاب‌شده")
                             }
                             Text(meshOperationStatus, color = Accent, fontSize = 12.sp)
+                        }
+                    }
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("ویرایش UV وجه انتخاب‌شده", color = Color.White)
+                            Text("ابتدا حالت انتخاب را روی Face بگذارید و یک وجه را لمس کنید. سپس مقیاس و جابه‌جایی مختصات همان جزیره UV را تنظیم و اعمال کنید.", color = Color.LightGray, fontSize = 11.sp)
+                            Text("مقیاس جزیره: ${"%.2f".format(uvFaceScale)}×", color = Color.LightGray, fontSize = 11.sp)
+                            Slider(value = uvFaceScale, onValueChange = { uvFaceScale = it }, valueRange = 0.1f..3f)
+                            Text("جابجایی U: ${"%.2f".format(uvOffsetU)}", color = Color.LightGray, fontSize = 11.sp)
+                            Slider(value = uvOffsetU, onValueChange = { uvOffsetU = it }, valueRange = -1f..1f)
+                            Text("جابجایی V: ${"%.2f".format(uvOffsetV)}", color = Color.LightGray, fontSize = 11.sp)
+                            Slider(value = uvOffsetV, onValueChange = { uvOffsetV = it }, valueRange = -1f..1f)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    previewView[0]?.transformSelectedFaceUvs(uvFaceScale, uvOffsetU, uvOffsetV)
+                                }, modifier = Modifier.weight(1f)) { Text("اعمال روی وجه") }
+                                OutlinedButton(onClick = {
+                                    uvFaceScale = 1f; uvOffsetU = 0f; uvOffsetV = 0f
+                                }, modifier = Modifier.weight(1f)) { Text("بازنشانی تنظیمات") }
+                            }
+                            Text("ویرایش UV در تاریخچه بازگشت/تکرار هندسه ثبت می‌شود.", color = Color.LightGray, fontSize = 10.sp)
                         }
                     }
                 }
