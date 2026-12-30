@@ -173,9 +173,9 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
-    fun packSelectedObjectUvs() {
+    fun packSelectedObjectUvs(padding: Float = 0.004f) {
         queueEvent {
-            val result = sceneRenderer.packSelectedObjectUvs()
+            val result = sceneRenderer.packSelectedObjectUvs(padding)
             val snapshot = sceneRenderer.selectedUvSnapshot()
             post {
                 onMeshOperationResult?.invoke(result)
@@ -717,7 +717,7 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         return "جزیره UV وجه $faceId به اندازه ${"%.1f".format(degrees)} درجه چرخانده شد."
     }
 
-    fun packSelectedObjectUvs(): String {
+    fun packSelectedObjectUvs(padding: Float): String {
         val item = objects.getOrNull(selectedIndex) ?: return "ابتدا یک شیء انتخاب کنید"
         val edited = runCatching { UvEditing.packIslands(item.editableMesh) }
             .getOrElse { return "چیدمان UV ناموفق بود: ${it.message ?: "خطای بسته‌بندی"}" }
