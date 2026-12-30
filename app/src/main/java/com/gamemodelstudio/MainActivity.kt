@@ -59,6 +59,8 @@ fun GameModelStudioApp() {
     var selectedObjectIndices by remember { mutableStateOf(setOf(0)) }
     var projectStatus by remember { mutableStateOf("هنوز پروژه‌ای ذخیره یا بارگذاری نشده است.") }
     var textureStatus by remember { mutableStateOf("برای شیء انتخاب‌شده تصویر بافتی تعیین نشده است.") }
+    var textureScale by remember { mutableFloatStateOf(1f) }
+    var textureFlipV by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     val saveProjectLauncher = rememberLauncherForActivityResult(
@@ -96,6 +98,9 @@ fun GameModelStudioApp() {
                     selectedObject = names.getOrNull(index) ?: "بدون شیء"
                     selectedObjectCount = if (names.isEmpty()) 0 else 1
                     selectedObjectIndices = if (names.isEmpty()) emptySet() else setOf(index)
+                    textureScale = document.objects.getOrNull(index)?.textureScale ?: 1f
+                    textureFlipV = document.objects.getOrNull(index)?.textureFlipV ?: false
+                    previewView[0]?.setTextureMapping(textureScale, textureFlipV)
                     projectStatus = "پروژه بارگذاری شد؛ ${names.size} شیء بازیابی شد."
                 } ?: run { projectStatus = "نمای سه‌بعدی هنوز آماده نیست." }
             }.onFailure { error ->
@@ -506,6 +511,24 @@ fun GameModelStudioApp() {
                                     previewView[0]?.setSelectedTexture(null) { result -> textureStatus = result }
                                 }, modifier = Modifier.weight(1f)) { Text("حذف بافت") }
                             }
+                            Text("مقیاس بافت: ${"%.2f".format(textureScale)}×", color = Color.LightGray, fontSize = 11.sp)
+                            Slider(
+                                value = textureScale,
+                                onValueChange = { value ->
+                                    textureScale = value
+                                    previewView[0]?.setTextureMapping(textureScale, textureFlipV)
+                                },
+                                valueRange = 0.25f..4f
+                            )
+                            FilterChip(
+                                selected = textureFlipV,
+                                onClick = {
+                                    textureFlipV = !textureFlipV
+                                    previewView[0]?.setTextureMapping(textureScale, textureFlipV)
+                                },
+                                label = { Text("وارون‌کردن عمودی بافت") }
+                            )
+                            Text("این تنظیمات در پروژه ذخیره و همراه خروجی GLB صادر می‌شوند.", color = Color.LightGray, fontSize = 10.sp)
                             Text(textureStatus, color = Accent, fontSize = 11.sp)
                         }
                     }
