@@ -22,7 +22,8 @@ class ProjectCodecTest {
                     rotationX = 12f, rotationY = 45f, rotationZ = -8f,
                     scaleX = 1.2f, scaleY = 0.8f, scaleZ = 1.1f,
                     colorR = 0.91f, colorG = 0.22f, colorB = 0.34f,
-                    metallic = 0.75f, roughness = 0.31f
+                    metallic = 0.75f, roughness = 0.31f,
+                    textureScale = 1.75f, textureFlipV = true
                 ),
                 ProjectObject("Empty", MeshData(emptyList(), emptyList()))
             ),
