@@ -71,6 +71,7 @@ fun GameModelStudioApp() {
     var uvOffsetU by remember { mutableFloatStateOf(0f) }
     var uvOffsetV by remember { mutableFloatStateOf(0f) }
     var uvRotationDegrees by remember { mutableFloatStateOf(0f) }
+    var uvPackingPadding by remember { mutableFloatStateOf(0.004f) }
     var uvSelectedFaceId by remember { mutableStateOf<Int?>(null) }
     var uvCorners by remember { mutableStateOf(emptyList<MeshCornerUv>()) }
     var uvDraggedVertexId by remember { mutableStateOf<Int?>(null) }
@@ -650,8 +651,14 @@ fun GameModelStudioApp() {
                                     uvFaceScale = 1f; uvOffsetU = 0f; uvOffsetV = 0f
                                 }, modifier = Modifier.weight(1f)) { Text("بازنشانی تنظیمات") }
                             }
+                            Text("فاصله بین جزیره‌ها: ${"%.3f".format(uvPackingPadding)}", color = Color.LightGray, fontSize = 11.sp)
+                            Slider(
+                                value = uvPackingPadding,
+                                onValueChange = { uvPackingPadding = it },
+                                valueRange = 0.001f..0.03f
+                            )
                             Button(
-                                onClick = { previewView[0]?.packSelectedObjectUvs() },
+                                onClick = { previewView[0]?.packSelectedObjectUvs(uvPackingPadding) },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("چیدمان خودکار جزیره‌های UV") }
                             Text("چیدمان خودکار همه جزیره‌های شیء را داخل محدوده ۰ تا ۱ مرتب می‌کند. ویرایش‌ها در تاریخچه بازگشت/تکرار ثبت می‌شوند.", color = Color.LightGray, fontSize = 10.sp)
