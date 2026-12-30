@@ -138,6 +138,24 @@ object UvEditing {
         val maxV: Float
     )
 
+    fun translateFace(source: MeshData, faceId: Int, deltaU: Float, deltaV: Float): MeshData {
+        require(deltaU.isFinite() && deltaV.isFinite()) { "UV offsets must be finite" }
+        require(source.faces.any { it.id == faceId }) { "Face $faceId was not found" }
+        val mapped = if (source.cornerUvs.isEmpty()) MeshOperations.generatePlanarUvs(source) else source
+        val faceUvs = mapped.cornerUvs.filter { it.faceId == faceId }
+        require(faceUvs.isNotEmpty()) { "Selected face has no UV coordinates" }
+        val minU = faceUvs.minOf { it.u }
+        val maxU = faceUvs.maxOf { it.u }
+        val minV = faceUvs.minOf { it.v }
+        val maxV = faceUvs.maxOf { it.v }
+        val safeU = deltaU.coerceIn(-minU, 1f - maxU)
+        val safeV = deltaV.coerceIn(-minV, 1f - maxV)
+        val transformed = mapped.cornerUvs.map { uv ->
+            if (uv.faceId == faceId) uv.copy(u = uv.u + safeU, v = uv.v + safeV) else uv
+        }
+        return MeshData(mapped.vertices, mapped.faces, transformed)
+    }
+
     fun rotateFace(source: MeshData, faceId: Int, degrees: Float): MeshData {
         require(degrees.isFinite()) { "UV rotation must be finite" }
         require(source.faces.any { it.id == faceId }) { "Face $faceId was not found" }
