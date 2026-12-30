@@ -70,6 +70,7 @@ fun GameModelStudioApp() {
     var uvFaceScale by remember { mutableFloatStateOf(1f) }
     var uvOffsetU by remember { mutableFloatStateOf(0f) }
     var uvOffsetV by remember { mutableFloatStateOf(0f) }
+    var uvRotationDegrees by remember { mutableFloatStateOf(0f) }
     var uvSelectedFaceId by remember { mutableStateOf<Int?>(null) }
     var uvCorners by remember { mutableStateOf(emptyList<MeshCornerUv>()) }
     var uvDraggedVertexId by remember { mutableStateOf<Int?>(null) }
@@ -625,6 +626,22 @@ fun GameModelStudioApp() {
                             Slider(value = uvOffsetU, onValueChange = { uvOffsetU = it }, valueRange = -1f..1f)
                             Text("جابجایی V: ${"%.2f".format(uvOffsetV)}", color = Color.LightGray, fontSize = 11.sp)
                             Slider(value = uvOffsetV, onValueChange = { uvOffsetV = it }, valueRange = -1f..1f)
+                            Text("چرخش جزیره: ${"%.0f".format(uvRotationDegrees)}°", color = Color.LightGray, fontSize = 11.sp)
+                            Slider(
+                                value = uvRotationDegrees,
+                                onValueChange = { uvRotationDegrees = it },
+                                valueRange = -180f..180f
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { previewView[0]?.rotateSelectedFaceUvs(uvRotationDegrees) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("چرخاندن UV") }
+                                OutlinedButton(
+                                    onClick = { uvRotationDegrees = 0f },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("صفرکردن زاویه") }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
                                     previewView[0]?.transformSelectedFaceUvs(uvFaceScale, uvOffsetU, uvOffsetV)
