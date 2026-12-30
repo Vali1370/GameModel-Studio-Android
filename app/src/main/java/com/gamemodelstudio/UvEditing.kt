@@ -138,20 +138,26 @@ object UvEditing {
         val maxV: Float
     )
 
-    fun translateFace(source: MeshData, faceId: Int, deltaU: Float, deltaV: Float): MeshData {
+    fun translateFace(source: MeshData, faceId: Int, deltaU: Float, deltaV: Float): MeshData =
+        translateFaces(source, setOf(faceId), deltaU, deltaV)
+
+    /** Moves multiple UV islands by one shared offset, preserving their relative layout. */
+    fun translateFaces(source: MeshData, faceIds: Set<Int>, deltaU: Float, deltaV: Float): MeshData {
         require(deltaU.isFinite() && deltaV.isFinite()) { "UV offsets must be finite" }
-        require(source.faces.any { it.id == faceId }) { "Face $faceId was not found" }
+        require(faceIds.isNotEmpty()) { "Select at least one UV island" }
+        val existingIds = source.faces.map { it.id }.toSet()
+        require(faceIds.all { it in existingIds }) { "One or more selected faces were not found" }
         val mapped = if (source.cornerUvs.isEmpty()) MeshOperations.generatePlanarUvs(source) else source
-        val faceUvs = mapped.cornerUvs.filter { it.faceId == faceId }
-        require(faceUvs.isNotEmpty()) { "Selected face has no UV coordinates" }
-        val minU = faceUvs.minOf { it.u }
-        val maxU = faceUvs.maxOf { it.u }
-        val minV = faceUvs.minOf { it.v }
-        val maxV = faceUvs.maxOf { it.v }
+        val selectedUvs = mapped.cornerUvs.filter { it.faceId in faceIds }
+        require(selectedUvs.isNotEmpty()) { "Selected islands have no UV coordinates" }
+        val minU = selectedUvs.minOf { it.u }
+        val maxU = selectedUvs.maxOf { it.u }
+        val minV = selectedUvs.minOf { it.v }
+        val maxV = selectedUvs.maxOf { it.v }
         val safeU = deltaU.coerceIn(-minU, 1f - maxU)
         val safeV = deltaV.coerceIn(-minV, 1f - maxV)
         val transformed = mapped.cornerUvs.map { uv ->
-            if (uv.faceId == faceId) uv.copy(u = uv.u + safeU, v = uv.v + safeV) else uv
+            if (uv.faceId in faceIds) uv.copy(u = uv.u + safeU, v = uv.v + safeV) else uv
         }
         return MeshData(mapped.vertices, mapped.faces, transformed)
     }
