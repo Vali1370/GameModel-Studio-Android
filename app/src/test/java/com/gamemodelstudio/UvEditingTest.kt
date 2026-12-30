@@ -31,7 +31,6 @@ class UvEditingTest {
             UvEditing.transformFace(source, 0, Float.NaN, 0f, 0f)
         }
     }
-}
 
     @Test fun editsOnlyOneCornerAndPreservesOtherFaceIslands() {
         val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create("Cube"))
@@ -73,3 +72,4 @@ class UvEditingTest {
             UvEditing.setCorner(source, target.faceId, target.vertexId, Float.NaN, 0.5f)
         }
     }
+}
