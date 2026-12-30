@@ -128,4 +128,25 @@ class UvEditingTest {
             }
         }
     }
+
+    @Test fun packsCylinderAndSphereWithoutIslandOverlap() {
+        for (primitive in listOf("Cylinder", "UV Sphere")) {
+            val source = MeshOperations.generatePlanarUvs(MeshPrimitiveFactory.create(primitive))
+            val packed = UvEditing.packIslands(source, padding = 0.002f)
+            assert(packed.cornerUvs.all { it.u in 0f..1f && it.v in 0f..1f }) {
+                "$primitive produced UVs outside the unit square"
+            }
+            val bounds = packed.faces.map { face ->
+                val uvs = packed.cornerUvs.filter { it.faceId == face.id }
+                floatArrayOf(uvs.minOf { it.u }, uvs.minOf { it.v },
+                    uvs.maxOf { it.u }, uvs.maxOf { it.v })
+            }
+            for (i in bounds.indices) for (j in i + 1 until bounds.size) {
+                val a = bounds[i]; val b = bounds[j]
+                assert(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1]) {
+                    "$primitive UV island bounds $i and $j overlap"
+                }
+            }
+        }
+    }
 }
