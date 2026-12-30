@@ -191,6 +191,10 @@ fun GameModelStudioApp() {
                                 view.onMeshOperationResult = { meshOperationStatus = it }
                                 view.onSelectionCountChanged = { selectedObjectCount = it }
                                 view.onSelectedObjectsChanged = { selectedObjectIndices = it.toSet() }
+                                view.onTextureMappingChanged = { scale, flipV ->
+                                    textureScale = scale
+                                    textureFlipV = flipV
+                                }
                                 view.setSelectionMode(selectionMode)
                                 view.setMultiSelectEnabled(multiSelectEnabled)
                                 view.setMultiElementSelectEnabled(multiElementSelectEnabled)
