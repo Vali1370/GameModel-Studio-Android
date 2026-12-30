@@ -31,6 +31,7 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     var onSelectedObjectsChanged: ((List<Int>) -> Unit)? = null
     var onTextureMappingChanged: ((Float, Boolean) -> Unit)? = null
     var onMeshOperationResult: ((String) -> Unit)? = null
+    var onUvSnapshotChanged: ((Int?, List<MeshCornerUv>) -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
@@ -98,11 +99,13 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
                             val count = sceneRenderer.selectedObjectCount()
                             val selected = sceneRenderer.selectedObjectIndices()
                             val mapping = sceneRenderer.selectedTextureMapping()
+                            val uvSnapshot = sceneRenderer.selectedUvSnapshot()
                             post {
                                 onElementPicked?.invoke(picked)
                                 onSelectionCountChanged?.invoke(count)
                                 onSelectedObjectsChanged?.invoke(selected)
                                 onTextureMappingChanged?.invoke(mapping.first, mapping.second)
+                                onUvSnapshotChanged?.invoke(uvSnapshot.first, uvSnapshot.second)
                             }
                         }
                     }
@@ -149,7 +152,11 @@ class ModelPreviewView(context: Context) : GLSurfaceView(context) {
     fun transformSelectedFaceUvs(scale: Float, offsetU: Float, offsetV: Float) {
         queueEvent {
             val result = sceneRenderer.transformSelectedFaceUvs(scale, offsetU, offsetV)
-            post { onMeshOperationResult?.invoke(result) }
+            val snapshot = sceneRenderer.selectedUvSnapshot()
+            post {
+                onMeshOperationResult?.invoke(result)
+                onUvSnapshotChanged?.invoke(snapshot.first, snapshot.second)
+            }
         }
         requestRender()
     }
@@ -652,6 +659,11 @@ private class ModelPreviewRenderer : GLSurfaceView.Renderer {
         item.editableMesh = edited
         rebuildRenderMesh(item)
         return "مختصات UV وجه $faceId به‌روزرسانی شد."
+    }
+
+    fun selectedUvSnapshot(): Pair<Int?, List<MeshCornerUv>> {
+        val item = objects.getOrNull(selectedIndex) ?: return null to emptyList()
+        return selectedFaceId to item.editableMesh.cornerUvs.toList()
     }
 
     fun selectedTextureMapping(): Pair<Float, Boolean> {
