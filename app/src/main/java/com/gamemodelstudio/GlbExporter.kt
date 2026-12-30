@@ -45,7 +45,7 @@ object GlbExporter {
             }
             val exportMesh = if (textureBytes != null && item.mesh.cornerUvs.isEmpty())
                 MeshOperations.generatePlanarUvs(item.mesh) else item.mesh
-            val geometry = buildGeometry(exportMesh, textureBytes != null)
+            val geometry = buildGeometry(exportMesh, textureBytes != null, item.textureScale, item.textureFlipV)
             if (geometry.indices.isEmpty()) return@forEach
 
             val positionOffset = appendFloats(binary, geometry.positions)
@@ -191,6 +191,9 @@ object GlbExporter {
             listOf(item.colorR, item.colorG, item.colorB, item.colorA, item.metallic, item.roughness).all { it in 0f..1f }) {
             "Object material values must be finite and between 0 and 1"
         }
+        require(item.textureScale.isFinite() && item.textureScale in 0.1f..8f) {
+            "Texture scale must be finite and between 0.1 and 8"
+        }
         require(item.mesh.vertices.all { vertex ->
             vertex.position.x.isFinite() && vertex.position.y.isFinite() && vertex.position.z.isFinite()
         }) {
@@ -198,7 +201,7 @@ object GlbExporter {
         }
     }
 
-    private fun buildGeometry(mesh: MeshData, includeUvs: Boolean): Geometry {
+    private fun buildGeometry(mesh: MeshData, includeUvs: Boolean, textureScale: Float, textureFlipV: Boolean): Geometry {
         val byId = mesh.vertices.associateBy { it.id }
         val positions = ArrayList<Float>()
         val normals = ArrayList<Float>()
@@ -228,8 +231,10 @@ object GlbExporter {
                     normals.add(nx); normals.add(ny); normals.add(nz)
                     if (includeUvs) {
                         val uv = faceVertexIdsByPosition.firstOrNull { it.first == point }?.third
-                        uvs.add(uv?.first ?: 0f)
-                        uvs.add(uv?.second ?: 0f)
+                        val rawU = uv?.first ?: 0f
+                        val rawV = uv?.second ?: 0f
+                        uvs.add(0.5f + (rawU - 0.5f) * textureScale)
+                        uvs.add(if (textureFlipV) 1f - rawV else rawV)
                     }
                 }
                 val first = positions.size / 3 - 3
